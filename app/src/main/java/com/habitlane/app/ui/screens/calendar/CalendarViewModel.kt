@@ -174,7 +174,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val result = calendarSyncManager.syncTodayEvents(selectedDateFlow.value)
             isSyncingFlow.value = false
             syncStatusFlow.value = if (result.isSuccess) {
-                "Synced ${result.getOrNull() ?: 0} external events across your calendar"
+                "Synced ${result.getOrNull() ?: 0} external events for ${selectedDateFlow.value}"
             } else {
                 result.exceptionOrNull()?.message ?: "Calendar sync failed"
             }

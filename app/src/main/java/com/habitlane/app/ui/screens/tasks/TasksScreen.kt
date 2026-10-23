@@ -396,14 +396,11 @@ fun TasksScreen(
         if (showBottomSheet) {
             GoogleQuickAddSheet(
                 onDismiss = { showBottomSheet = false },
-                onSaveTaskWithDateTime = { title, durationMinutes, priority, date, hour, min ->
+                onSaveTask = { title, durationMinutes, priority ->
                     viewModel.addTask(
                         title = title,
                         durationMinutes = durationMinutes,
-                        priority = priority,
-                        date = date,
-                        hour = hour,
-                        minute = min
+                        priority = priority
                     )
                     showBottomSheet = false
                 }

@@ -38,18 +38,22 @@ class CalendarSyncManager(
     }
 
     /**
-     * Reads calendar instances for a specific timestamp range from [CalendarContract.Instances].
+     * Reads calendar instances for a specific date from [CalendarContract.Instances].
      * Maps them to [TimeBlock] models with `isLocalOnly = false`.
      */
-    suspend fun getCalendarEventsInRange(startMillis: Long, endMillis: Long): List<TimeBlock> =
+    suspend fun getCalendarEventsForDate(date: LocalDate = LocalDate.now()): List<TimeBlock> =
         withContext(Dispatchers.IO) {
             if (!hasCalendarPermission()) {
                 return@withContext emptyList()
             }
 
+            val zoneId = ZoneId.systemDefault()
+            val startOfDay = LocalDateTime.of(date, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val endOfDay = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+
             val builder = CalendarContract.Instances.CONTENT_URI.buildUpon()
-            ContentUris.appendId(builder, startMillis)
-            ContentUris.appendId(builder, endMillis)
+            ContentUris.appendId(builder, startOfDay)
+            ContentUris.appendId(builder, endOfDay)
             val uri = builder.build()
 
             val projection = arrayOf(
@@ -82,7 +86,7 @@ class CalendarSyncManager(
                     while (c.moveToNext()) {
                         val rawTitle = if (titleCol != -1) c.getString(titleCol) ?: "Calendar Event" else "Calendar Event"
                         val title = rawTitle.trim().ifBlank { "Calendar Event" }
-                        val begin = if (beginCol != -1) c.getLong(beginCol) else startMillis
+                        val begin = if (beginCol != -1) c.getLong(beginCol) else startOfDay
                         val end = if (endCol != -1) c.getLong(endCol) else begin + 30 * 60 * 1000L
                         val isAllDay = if (allDayCol != -1) c.getInt(allDayCol) == 1 else false
                         val colorInt = if (colorCol != -1 && !c.isNull(colorCol)) c.getInt(colorCol) else null
@@ -93,8 +97,8 @@ class CalendarSyncManager(
                             "#38BDF8" // Clean Cyan default for synced calendar events
                         }
 
-                        val eventStart = begin
-                        val eventEnd = if (end > begin) end else begin + 30 * 60 * 1000L
+                        val eventStart = if (isAllDay) startOfDay else maxOf(begin, startOfDay)
+                        val eventEnd = if (isAllDay) endOfDay else minOf(end, endOfDay)
                         val durationMinutes = (eventEnd - eventStart) / 60_000L
 
                         if (eventEnd > eventStart) {
@@ -121,22 +125,18 @@ class CalendarSyncManager(
             events
         }
 
-    /**
-     * Reads calendar instances for a specific date from [CalendarContract.Instances].
-     */
-    suspend fun getCalendarEventsForDate(date: LocalDate = LocalDate.now()): List<TimeBlock> {
-        val zoneId = ZoneId.systemDefault()
-        val startOfDay = LocalDateTime.of(date, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
-        val endOfDay = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
-        return getCalendarEventsInRange(startOfDay, endOfDay)
-    }
+    suspend fun syncTodayEvents(date: LocalDate = LocalDate.now()): Result<Int> =
+        syncTodayCalendarEvents(date)
 
     /**
-     * Syncs external calendar events across a wide window (default: -30 days to +90 days)
-     * so that the user can navigate to any day (today, tomorrow, next week) and see their
-     * calendar events fully populated.
+     * Syncs external calendar events for [date] into the local Room database:
+     * 1. Reads external instances from Android Calendar Provider.
+     * 2. Clears existing external blocks for the day (`isLocalOnly = false`).
+     * 3. Inserts the updated external blocks.
+     *
+     * In-app local blocks (`isLocalOnly = true`) are preserved and never altered.
      */
-    suspend fun syncAllCalendarEvents(daysPast: Long = 30, daysFuture: Long = 90): Result<Int> =
+    suspend fun syncTodayCalendarEvents(date: LocalDate = LocalDate.now()): Result<Int> =
         withContext(Dispatchers.IO) {
             if (!hasCalendarPermission()) {
                 return@withContext Result.failure(
@@ -146,16 +146,13 @@ class CalendarSyncManager(
 
             try {
                 val zoneId = ZoneId.systemDefault()
-                val today = LocalDate.now()
-                val startMillis = LocalDateTime.of(today.minusDays(daysPast), LocalTime.MIN)
-                    .atZone(zoneId).toInstant().toEpochMilli()
-                val endMillis = LocalDateTime.of(today.plusDays(daysFuture), LocalTime.MAX)
-                    .atZone(zoneId).toInstant().toEpochMilli()
+                val startOfDay = LocalDateTime.of(date, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+                val endOfDay = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
 
-                val externalEvents = getCalendarEventsInRange(startMillis, endMillis)
+                val externalEvents = getCalendarEventsForDate(date)
 
-                // Delete existing external synced events for the target span
-                timeBlockRepository.deleteExternalBlocksInRange(startMillis, endMillis)
+                // Delete existing external synced events for the target day window
+                timeBlockRepository.deleteExternalBlocksInRange(startOfDay, endOfDay)
 
                 // Insert the new external events
                 if (externalEvents.isNotEmpty()) {
@@ -167,14 +164,4 @@ class CalendarSyncManager(
                 Result.failure(e)
             }
         }
-
-    suspend fun syncTodayEvents(date: LocalDate = LocalDate.now()): Result<Int> =
-        syncAllCalendarEvents()
-
-    /**
-     * Syncs external calendar events for [date] into the local Room database:
-     * Note: Syncs the full calendar range so all upcoming and past events are loaded.
-     */
-    suspend fun syncTodayCalendarEvents(date: LocalDate = LocalDate.now()): Result<Int> =
-        syncAllCalendarEvents()
 }

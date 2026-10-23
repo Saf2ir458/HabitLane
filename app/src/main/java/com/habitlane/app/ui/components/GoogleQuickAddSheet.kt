@@ -23,15 +23,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -63,24 +59,19 @@ import androidx.compose.ui.unit.sp
 import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import kotlinx.coroutines.delay
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
- * Google-Grade "Quick Add" Bottom Sheet:
- * - Enter task description with auto-focus
- * - Pick date (Today, Tomorrow, or any day!)
- * - Pick time preset (9am, 12pm, 3pm, 6pm, or anytime)
- * - Duration & Priority chips
- * - Save button
+ * Google-Grade "Quick Add" Bottom Sheet (Google Tasks Style):
+ * - Soft input field with automatic keyboard focus: "New task or block..."
+ * - Row of compact horizontal pill chips: [⏱️ 15m/30m/60m/90m] [⭐ Priority]
+ * - Circular Indigo Save button that lights up when text is entered.
+ * - Adapts seamlessly to both Dark Mode and Light Mode.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GoogleQuickAddSheet(
     onDismiss: () -> Unit,
-    initialDate: LocalDate = LocalDate.now(),
-    onSaveTask: (title: String, durationMinutes: Int, priority: Int) -> Unit = { _, _, _ -> },
-    onSaveTaskWithDateTime: ((title: String, durationMinutes: Int, priority: Int, date: LocalDate, hour: Int?, minute: Int?) -> Unit)? = null
+    onSaveTask: (title: String, durationMinutes: Int, priority: Int) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extendedColors = HabitLaneTheme.extendedColors
@@ -89,9 +80,6 @@ fun GoogleQuickAddSheet(
     val focusManager = LocalFocusManager.current
 
     var title by remember { mutableStateOf("") }
-    var selectedDate by remember { mutableStateOf(initialDate) }
-    var selectedHour by remember { mutableStateOf<Int?>(9) }
-    var selectedMinute by remember { mutableStateOf<Int?>(0) }
     var selectedDuration by remember { mutableIntStateOf(15) }
     var selectedPriority by remember { mutableIntStateOf(2) } // Medium default
 
@@ -101,19 +89,6 @@ fun GoogleQuickAddSheet(
         2 to "Medium",
         3 to "High"
     )
-
-    fun submit() {
-        keyboardController?.hide()
-        focusManager.clearFocus()
-        if (title.isNotBlank()) {
-            if (onSaveTaskWithDateTime != null) {
-                onSaveTaskWithDateTime(title.trim(), selectedDuration, selectedPriority, selectedDate, selectedHour, selectedMinute)
-            } else {
-                onSaveTask(title.trim(), selectedDuration, selectedPriority)
-            }
-            onDismiss()
-        }
-    }
 
     LaunchedEffect(Unit) {
         delay(150)
@@ -143,7 +118,7 @@ fun GoogleQuickAddSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Task text input
+            // Full-width Soft Input Field (Google Tasks Style - Zero-Friction Scribble)
             BasicTextField(
                 value = title,
                 onValueChange = { title = it },
@@ -160,12 +135,21 @@ fun GoogleQuickAddSheet(
                 singleLine = true,
                 maxLines = 1,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        if (title.isNotBlank()) {
+                            onSaveTask(title.trim(), selectedDuration, selectedPriority)
+                            onDismiss()
+                        }
+                    }
+                ),
                 decorationBox = { innerTextField ->
                     Box {
                         if (title.isEmpty()) {
                             Text(
-                                text = "What do you want to accomplish?",
+                                text = "Quick scribble a task (e.g. Buy milk)...",
                                 color = extendedColors.textTertiary,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Normal
@@ -176,7 +160,7 @@ fun GoogleQuickAddSheet(
                 }
             )
 
-            // Date Selection Row
+            // Horizontal Pill Chips (Google Tasks Style)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -184,89 +168,6 @@ fun GoogleQuickAddSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val isToday = selectedDate == LocalDate.now()
-                val isTomorrow = selectedDate == LocalDate.now().plusDays(1)
-
-                GooglePillChip(
-                    text = "Today",
-                    icon = Icons.Default.CalendarMonth,
-                    isSelected = isToday,
-                    onClick = { selectedDate = LocalDate.now() }
-                )
-
-                GooglePillChip(
-                    text = "Tomorrow",
-                    icon = Icons.Default.CalendarMonth,
-                    isSelected = isTomorrow,
-                    onClick = { selectedDate = LocalDate.now().plusDays(1) }
-                )
-
-                // Date Stepper Pill
-                Surface(
-                    shape = CircleShape,
-                    color = if (!isToday && !isTomorrow) ElectricIndigo.copy(alpha = 0.16f) else extendedColors.pillBackground,
-                    border = BorderStroke(0.5.dp, if (!isToday && !isTomorrow) ElectricIndigo else extendedColors.divider)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = { selectedDate = selectedDate.minusDays(1) },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(Icons.Default.Remove, contentDescription = "Prev Day", tint = extendedColors.textSecondary, modifier = Modifier.size(12.dp))
-                        }
-                        Text(
-                            text = selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d")),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (!isToday && !isTomorrow) ElectricIndigo else extendedColors.textPrimary,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                        IconButton(
-                            onClick = { selectedDate = selectedDate.plusDays(1) },
-                            modifier = Modifier.size(24.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Next Day", tint = extendedColors.textSecondary, modifier = Modifier.size(12.dp))
-                        }
-                    }
-                }
-
-                // Time Presets
-                val isMorning = selectedHour == 9 && selectedMinute == 0
-                GooglePillChip(
-                    text = "9:00 AM",
-                    icon = Icons.Default.Schedule,
-                    isSelected = isMorning,
-                    onClick = { selectedHour = 9; selectedMinute = 0 }
-                )
-
-                val isNoon = selectedHour == 12 && selectedMinute == 0
-                GooglePillChip(
-                    text = "12:00 PM",
-                    icon = Icons.Default.Schedule,
-                    isSelected = isNoon,
-                    onClick = { selectedHour = 12; selectedMinute = 0 }
-                )
-
-                val isAfternoon = selectedHour == 15 && selectedMinute == 0
-                GooglePillChip(
-                    text = "3:00 PM",
-                    icon = Icons.Default.Schedule,
-                    isSelected = isAfternoon,
-                    onClick = { selectedHour = 15; selectedMinute = 0 }
-                )
-
-                val isEvening = selectedHour == 18 && selectedMinute == 0
-                GooglePillChip(
-                    text = "6:00 PM",
-                    icon = Icons.Default.Schedule,
-                    isSelected = isEvening,
-                    onClick = { selectedHour = 18; selectedMinute = 0 }
-                )
-
                 // Duration Chips
                 durationPresets.forEach { dur ->
                     val isSelected = selectedDuration == dur
@@ -298,25 +199,14 @@ fun GoogleQuickAddSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val formattedDate = when (selectedDate) {
-                    LocalDate.now() -> "Today"
-                    LocalDate.now().plusDays(1) -> "Tomorrow"
-                    else -> selectedDate.format(DateTimeFormatter.ofPattern("MMM d"))
-                }
-                val timeStr = if (selectedHour != null) {
-                    val hour12 = if (selectedHour!! % 12 == 0) 12 else selectedHour!! % 12
-                    val ampm = if (selectedHour!! < 12) "AM" else "PM"
-                    String.format(" at %d:%02d %s", hour12, selectedMinute ?: 0, ampm)
-                } else ""
-
                 Text(
-                    text = "$formattedDate$timeStr • ${selectedDuration}m",
+                    text = "Today • Auto-scheduled",
                     style = MaterialTheme.typography.bodySmall,
                     color = extendedColors.textSecondary,
                     fontSize = 12.sp
                 )
 
-                // Clean Circular Save Button
+                // Clean Circular Indigo Save Button
                 val isEnabled = title.isNotBlank()
                 val saveBgColor by animateColorAsState(
                     targetValue = if (isEnabled) ElectricIndigo else extendedColors.pillBackground,
@@ -339,7 +229,12 @@ fun GoogleQuickAddSheet(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = ripple(bounded = false, radius = 22.dp, color = Color.White)
                         ) {
-                            submit()
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            if (isEnabled) {
+                                onSaveTask(title.trim(), selectedDuration, selectedPriority)
+                                onDismiss()
+                            }
                         },
                     contentAlignment = Alignment.Center
                 ) {
