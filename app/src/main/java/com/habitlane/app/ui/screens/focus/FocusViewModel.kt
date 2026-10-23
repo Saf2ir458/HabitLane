@@ -175,6 +175,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         val wasFocusMode = _uiState.value.currentMode == FocusMode.FOCUS
         if (wasFocusMode) {
             val durationMins = FocusMode.FOCUS.totalSeconds / 60
+            com.habitlane.app.data.local.UserPreferencesManager.getInstance(getApplication()).awardXp(30)
             viewModelScope.launch(Dispatchers.IO) {
                 focusSessionDao.insertSession(
                     FocusSession(

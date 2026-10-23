@@ -2,7 +2,6 @@ package com.habitlane.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,34 +9,29 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,161 +42,76 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.habitlane.app.data.local.AppThemeMode
+import com.habitlane.app.ui.theme.CoralRose
 import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
-import com.habitlane.app.ui.theme.SoftCrimson
 import com.habitlane.app.ui.theme.TextMutedSlate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
     userName: String,
-    themeMode: AppThemeMode,
+    @Suppress("UNUSED_PARAMETER") themeMode: AppThemeMode,
     soundAndHapticsEnabled: Boolean,
     onUpdateUserName: (String) -> Unit,
-    onUpdateThemeMode: (AppThemeMode) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onUpdateThemeMode: (AppThemeMode) -> Unit,
     onUpdateSoundAndHaptics: (Boolean) -> Unit,
     onResetAndWipeAllData: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extendedColors = HabitLaneTheme.extendedColors
-    val focusManager = LocalFocusManager.current
-
-    var editedName by remember(userName) { mutableStateOf(userName) }
-    var showConfirmWipeDialog by remember { mutableStateOf(false) }
-
-    if (showConfirmWipeDialog) {
-        AlertDialog(
-            onDismissRequest = { showConfirmWipeDialog = false },
-            containerColor = extendedColors.surface,
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Text(
-                    text = "Reset & Wipe All Data?",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp
-                    ),
-                    color = extendedColors.textPrimary
-                )
-            },
-            text = {
-                Text(
-                    text = "This will permanently clear all tasks, time blocks, routines, and habits in your local database so you can start with a 100% clean slate.",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 13.sp,
-                        color = TextMutedSlate
-                    )
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showConfirmWipeDialog = false
-                        onResetAndWipeAllData()
-                        onDismiss()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = SoftCrimson),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Text("Wipe All Data", color = Color.White, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showConfirmWipeDialog = false }) {
-                    Text("Cancel", color = TextMutedSlate)
-                }
-            }
-        )
-    }
+    var nameDraft by remember(userName) { mutableStateOf(userName) }
+    var confirmWipe by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = extendedColors.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(vertical = 10.dp)
-                    .size(width = 32.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(TextMutedSlate.copy(alpha = 0.4f))
-            )
-        }
+        scrimColor = Color.Black.copy(alpha = 0.35f),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp)
-                .imePadding()
-                .navigationBarsPadding(),
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(ElectricIndigo.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = editedName.trim().take(1).uppercase().ifEmpty { "H" },
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = ElectricIndigo
-                            )
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = "Profile & Settings",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 20.sp,
-                                letterSpacing = (-0.5).sp
-                            ),
-                            color = extendedColors.textPrimary
-                        )
-                        Text(
-                            text = "Personalize your workspace and preferences",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 12.sp,
-                                color = TextMutedSlate
-                            )
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.size(32.dp)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(ElectricIndigo.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Close Settings",
-                        tint = TextMutedSlate,
-                        modifier = Modifier.size(18.dp)
+                        imageVector = Icons.Default.Person,
+                        contentDescription = null,
+                        tint = ElectricIndigo,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = "Profile & Settings",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = extendedColors.textPrimary
+                    )
+                    Text(
+                        text = "Personalize your workspace and manage data",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMutedSlate
                     )
                 }
             }
@@ -211,186 +120,175 @@ fun SettingsSheet(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "FIRST NAME",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                        color = TextMutedSlate
-                    )
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextMutedSlate,
+                    letterSpacing = 1.sp,
+                    fontSize = 11.sp
                 )
-                OutlinedTextField(
-                    value = editedName,
-                    onValueChange = {
-                        editedName = it
-                        if (it.isNotBlank()) {
-                            onUpdateUserName(it)
-                        }
-                    },
-                    placeholder = { Text("Your first name", color = TextMutedSlate) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Done
-                    ),
-                    keyboardActions = KeyboardActions(
-                        onDone = {
-                            focusManager.clearFocus()
-                            if (editedName.isNotBlank()) {
-                                onUpdateUserName(editedName.trim())
-                            }
-                        }
-                    ),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = extendedColors.pillBackground,
-                        unfocusedContainerColor = extendedColors.pillBackground,
-                        focusedBorderColor = ElectricIndigo,
-                        unfocusedBorderColor = extendedColors.divider,
-                        focusedTextColor = extendedColors.textPrimary,
-                        unfocusedTextColor = extendedColors.textPrimary
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("settings_name_input")
-                )
-            }
-
-            // 2. Theme Selector: [Dark] | [Light] | [System]
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "APPEARANCE",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                        color = TextMutedSlate
-                    )
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = extendedColors.pillBackground,
-                    border = BorderStroke(0.5.dp, extendedColors.divider),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    OutlinedTextField(
+                        value = nameDraft,
+                        onValueChange = { nameDraft = it },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = extendedColors.textPrimary,
+                            unfocusedTextColor = extendedColors.textPrimary,
+                            focusedBorderColor = ElectricIndigo,
+                            unfocusedBorderColor = extendedColors.divider,
+                            focusedContainerColor = extendedColors.pillBackground,
+                            unfocusedContainerColor = extendedColors.pillBackground
+                        )
+                    )
+                    Button(
+                        onClick = { onUpdateUserName(nameDraft) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ElectricIndigo,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.height(52.dp)
                     ) {
-                        AppThemeMode.entries.forEach { mode ->
-                            val isSelected = themeMode == mode
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onUpdateThemeMode(mode) },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) ElectricIndigo else Color.Transparent
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = mode.label,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                            fontSize = 13.sp,
-                                            color = if (isSelected) Color.White else TextMutedSlate
-                                        )
-                                    )
-                                }
-                            }
-                        }
+                        Text("Save", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
 
-            // 3. Sound Effects & Haptics Toggle
+            HorizontalDivider(thickness = 0.5.dp, color = extendedColors.divider)
+
+            // 2. Sound Effects & Haptics Toggle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Sound Effects & Haptics",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = extendedColors.textPrimary
-                    )
-                    Text(
-                        text = "Tactile audio pop and vibration when completing items",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = 12.sp,
-                            color = TextMutedSlate
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(extendedColors.pillBackground),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VolumeUp,
+                            contentDescription = null,
+                            tint = ElectricIndigo,
+                            modifier = Modifier.size(18.dp)
                         )
-                    )
+                    }
+                    Column {
+                        Text(
+                            text = "Sound Effects & Haptics",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = extendedColors.textPrimary
+                        )
+                        Text(
+                            text = "Tactile feedback and audio chimes on completion",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMutedSlate,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
                 Switch(
                     checked = soundAndHapticsEnabled,
                     onCheckedChange = onUpdateSoundAndHaptics,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = ElectricIndigo,
-                        uncheckedThumbColor = TextMutedSlate,
-                        uncheckedTrackColor = extendedColors.pillBackground
+                        checkedTrackColor = ElectricIndigo
                     )
                 )
             }
 
             HorizontalDivider(thickness = 0.5.dp, color = extendedColors.divider)
 
-            // 4. Reset & Wipe All Data Button
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 3. Reset & Wipe All Data
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "DATA MANAGEMENT",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                        color = TextMutedSlate
-                    )
+                    text = "DATA & PRIVACY",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextMutedSlate,
+                    letterSpacing = 1.sp,
+                    fontSize = 11.sp
                 )
 
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { showConfirmWipeDialog = true }
-                        .testTag("reset_wipe_all_data_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    color = SoftCrimson.copy(alpha = 0.12f),
-                    border = BorderStroke(0.5.dp, SoftCrimson.copy(alpha = 0.4f))
-                ) {
-                    Row(
+                if (!confirmWipe) {
+                    OutlinedButton(
+                        onClick = { confirmWipe = true },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, CoralRose.copy(alpha = 0.45f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = CoralRose)
                     ) {
                         Icon(
                             imageVector = Icons.Default.DeleteForever,
                             contentDescription = null,
-                            tint = SoftCrimson,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Reset & Wipe All Data",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SoftCrimson
-                            )
+                            fontWeight = FontWeight.SemiBold
                         )
+                    }
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = CoralRose.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, CoralRose.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = "Are you sure? This will permanently erase all tasks, routines, habits, and calendar blocks and return to a 0-item clean slate.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extendedColors.textPrimary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { confirmWipe = false },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text("Cancel", color = extendedColors.textPrimary)
+                                }
+                                Button(
+                                    onClick = onResetAndWipeAllData,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = CoralRose,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text("Yes, Wipe All", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
         }
     }
 }

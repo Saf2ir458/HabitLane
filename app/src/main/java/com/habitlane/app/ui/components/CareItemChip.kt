@@ -29,11 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.habitlane.app.data.local.entity.CareProtocol
 import com.habitlane.app.data.local.entity.ProtocolType
-
-private val M3Success = Color(0xFF81C995)
-private val M3SurfaceContainer = Color(0xFF1A1C1E)
-private val M3TextPrimary = Color(0xFFE3E3E3)
-private val M3TextTertiary = Color(0xFF5F6368)
+import com.habitlane.app.ui.theme.HabitLaneTheme
+import com.habitlane.app.ui.theme.VividEmerald
 
 @Composable
 fun CareItemChip(
@@ -42,9 +39,10 @@ fun CareItemChip(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val extendedColors = HabitLaneTheme.extendedColors
     val backgroundColor by animateColorAsState(
-        targetValue = if (isCompleted) M3Success.copy(alpha = 0.16f)
-        else M3SurfaceContainer,
+        targetValue = if (isCompleted) VividEmerald.copy(alpha = 0.16f)
+        else extendedColors.surface,
         label = "chipBg"
     )
 
@@ -61,7 +59,7 @@ fun CareItemChip(
             .clickable { onToggle() },
         shape = CircleShape,
         color = backgroundColor,
-        border = null
+        border = BorderStroke(0.5.dp, if (isCompleted) VividEmerald.copy(alpha = 0.4f) else extendedColors.divider)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -79,7 +77,7 @@ fun CareItemChip(
                 text = protocol.title,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isCompleted) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (isCompleted) M3Success else M3TextPrimary,
+                color = if (isCompleted) VividEmerald else extendedColors.textPrimary,
                 fontSize = 12.sp
             )
 
@@ -89,13 +87,13 @@ fun CareItemChip(
                     modifier = Modifier
                         .size(16.dp)
                         .clip(CircleShape)
-                        .background(M3Success),
+                        .background(VividEmerald),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Completed",
-                        tint = Color(0xFF101214),
+                        tint = Color.White,
                         modifier = Modifier.size(11.dp)
                     )
                 }
@@ -104,7 +102,7 @@ fun CareItemChip(
                 Text(
                     text = protocol.timeOfDay,
                     style = MaterialTheme.typography.labelSmall,
-                    color = M3TextTertiary,
+                    color = extendedColors.textTertiary,
                     fontSize = 10.sp
                 )
             }

@@ -1,5 +1,6 @@
 package com.habitlane.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,14 +54,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habitlane.app.ui.theme.ElectricIndigo
+import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.SectionHeaderStyle
-
-private val M3SurfaceContainer = Color(0xFF13151B)
-private val M3SurfaceSheet = Color(0xFF13151B)
-private val M3SurfaceContainerHighest = Color(0xFF1A1D24)
-private val M3TextPrimary = Color(0xFFF8FAFC)
-private val M3TextSecondary = Color(0xFF94A3B8)
-private val M3TextTertiary = Color(0xFF64748B)
 
 data class RoutineCategoryOption(
     val name: String,
@@ -67,11 +65,11 @@ data class RoutineCategoryOption(
 )
 
 val ROUTINE_CATEGORY_OPTIONS = listOf(
-    RoutineCategoryOption("Morning", "morning", "#FDD663"),
-    RoutineCategoryOption("Study", "study", "#8AB4F8"),
-    RoutineCategoryOption("Workout", "workout", "#81C995"),
-    RoutineCategoryOption("Night", "night", "#78D9EC"),
-    RoutineCategoryOption("Custom", "repeat", "#C58AF9")
+    RoutineCategoryOption("Morning", "morning", "#F59E0B"),
+    RoutineCategoryOption("Study", "study", "#4F46E5"),
+    RoutineCategoryOption("Workout", "workout", "#10B981"),
+    RoutineCategoryOption("Night", "night", "#38BDF8"),
+    RoutineCategoryOption("Custom", "repeat", "#4F46E5")
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -81,6 +79,7 @@ fun CreateRoutineSheet(
     onSave: (title: String, category: String, iconName: String, colorHex: String, steps: List<Pair<String, Int>>) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extendedColors = HabitLaneTheme.extendedColors
 
     var title by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(ROUTINE_CATEGORY_OPTIONS[0]) }
@@ -92,7 +91,7 @@ fun CreateRoutineSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = M3SurfaceSheet,
+        containerColor = extendedColors.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(
@@ -100,14 +99,16 @@ fun CreateRoutineSheet(
                     .padding(vertical = 10.dp)
                     .size(width = 32.dp, height = 4.dp)
                     .clip(CircleShape)
-                    .background(M3TextTertiary)
+                    .background(extendedColors.textTertiary.copy(alpha = 0.4f))
             )
         }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .imePadding()
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header
@@ -121,13 +122,13 @@ fun CreateRoutineSheet(
                         text = "New Routine",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = M3TextPrimary
+                        color = extendedColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Build a multi-step sequence that sets up your flow",
                         style = MaterialTheme.typography.bodySmall,
-                        color = M3TextSecondary
+                        color = extendedColors.textSecondary
                     )
                 }
 
@@ -159,19 +160,19 @@ fun CreateRoutineSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Routine Title (e.g. Morning Focus, Evening Wind-Down)", color = M3TextSecondary) },
+                label = { Text("Routine Title (e.g. Morning Focus, Evening Wind-Down)", color = extendedColors.textSecondary) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = M3SurfaceContainer,
-                    unfocusedContainerColor = M3SurfaceContainer,
-                    focusedBorderColor = activeCatColor,
-                    unfocusedBorderColor = M3SurfaceContainerHighest,
-                    focusedLabelColor = activeCatColor,
-                    unfocusedLabelColor = M3TextSecondary,
-                    focusedTextColor = M3TextPrimary,
-                    unfocusedTextColor = M3TextPrimary
+                    focusedContainerColor = extendedColors.pillBackground,
+                    unfocusedContainerColor = extendedColors.pillBackground,
+                    focusedBorderColor = ElectricIndigo,
+                    unfocusedBorderColor = extendedColors.divider,
+                    focusedLabelColor = ElectricIndigo,
+                    unfocusedLabelColor = extendedColors.textSecondary,
+                    focusedTextColor = extendedColors.textPrimary,
+                    unfocusedTextColor = extendedColors.textPrimary
                 )
             )
 
@@ -192,13 +193,17 @@ fun CreateRoutineSheet(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { selectedCategory = cat },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) cColor.copy(alpha = 0.20f) else M3SurfaceContainer
+                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                0.5.dp,
+                                if (isSelected) ElectricIndigo else extendedColors.divider
+                            )
                         ) {
                             Text(
                                 text = cat.name,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) M3TextPrimary else M3TextSecondary,
+                                color = if (isSelected) Color.White else extendedColors.textSecondary,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
@@ -229,7 +234,8 @@ fun CreateRoutineSheet(
                 steps.forEachIndexed { index, (stepTitle, stepMins) ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = M3SurfaceContainer,
+                        color = extendedColors.pillBackground,
+                        border = BorderStroke(0.5.dp, extendedColors.divider),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -242,7 +248,7 @@ fun CreateRoutineSheet(
                             Text(
                                 text = "${index + 1}. $stepTitle",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = M3TextPrimary,
+                                color = extendedColors.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
                             Row(
@@ -251,12 +257,13 @@ fun CreateRoutineSheet(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = M3SurfaceContainerHighest
+                                    color = extendedColors.surface,
+                                    border = BorderStroke(0.5.dp, extendedColors.divider)
                                 ) {
                                     Text(
                                         text = "${stepMins}m",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = M3TextSecondary,
+                                        color = extendedColors.textSecondary,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
@@ -264,7 +271,12 @@ fun CreateRoutineSheet(
                                     onClick = { steps.removeAt(index) },
                                     modifier = Modifier.size(24.dp)
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Remove", tint = M3TextTertiary, modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Remove",
+                                        tint = extendedColors.textTertiary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                 }
                             }
                         }
@@ -280,24 +292,31 @@ fun CreateRoutineSheet(
                     OutlinedTextField(
                         value = newStepTitle,
                         onValueChange = { newStepTitle = it },
-                        placeholder = { Text("Add step (e.g. Drink water)", color = M3TextTertiary, fontSize = 12.sp) },
+                        placeholder = {
+                            Text(
+                                "Add step (e.g. Drink water)",
+                                color = extendedColors.textTertiary,
+                                fontSize = 12.sp
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = M3SurfaceContainer,
-                            unfocusedContainerColor = M3SurfaceContainer,
-                            focusedBorderColor = activeCatColor,
-                            unfocusedBorderColor = M3SurfaceContainerHighest,
-                            focusedTextColor = M3TextPrimary,
-                            unfocusedTextColor = M3TextPrimary
+                            focusedContainerColor = extendedColors.pillBackground,
+                            unfocusedContainerColor = extendedColors.pillBackground,
+                            focusedBorderColor = ElectricIndigo,
+                            unfocusedBorderColor = extendedColors.divider,
+                            focusedTextColor = extendedColors.textPrimary,
+                            unfocusedTextColor = extendedColors.textPrimary
                         )
                     )
 
                     // Quick duration stepper
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = M3SurfaceContainer,
+                        color = extendedColors.pillBackground,
+                        border = BorderStroke(0.5.dp, extendedColors.divider),
                         modifier = Modifier.clickable {
                             newStepDuration = when (newStepDuration) {
                                 2 -> 5
@@ -312,7 +331,7 @@ fun CreateRoutineSheet(
                             text = "${newStepDuration}m",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = activeCatColor,
+                            color = ElectricIndigo,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp)
                         )
                     }
@@ -326,9 +345,13 @@ fun CreateRoutineSheet(
                         },
                         modifier = Modifier
                             .size(44.dp)
-                            .background(activeCatColor, RoundedCornerShape(12.dp))
+                            .background(ElectricIndigo, RoundedCornerShape(12.dp))
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "Add Step", tint = Color(0xFF101214))
+                        Icon(
+                            Icons.Default.Add,
+                            contentDescription = "Add Step",
+                            tint = Color.White
+                        )
                     }
                 }
             }
@@ -342,7 +365,7 @@ fun CreateRoutineSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = M3TextSecondary)
+                    Text("Cancel", color = extendedColors.textSecondary)
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Button(
@@ -359,14 +382,15 @@ fun CreateRoutineSheet(
                     },
                     enabled = title.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = activeCatColor,
-                        contentColor = Color(0xFF101214)
+                        containerColor = ElectricIndigo,
+                        contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.height(44.dp)
                 ) {
                     Text(
                         "Create Routine",
+                        color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )

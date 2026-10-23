@@ -2,157 +2,116 @@ package com.habitlane.app.ui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// =========================================================================
-// HabitLane Strict Monochromatic Luxury Palette (Linear / Apple Architecture)
-// Dual Theme: Obsidian (#090A0F) & Alabaster (#F8FAFC)
-// Single Surgical Accent: Electric Royal Indigo (#4F46E5) + Vivid Emerald (#10B981)
-// =========================================================================
+// ── Cohesive Warm Orange + Deep Charcoal + Pure White Palette ────────────────
+val CanvasLight = Color(0xFFFAF8F5)          // Warm alabaster/ivory canvas (Reference Photo 1 & 2)
+val SurfacePureLight = Color(0xFFFFFFFF)     // Crisp pure white cards
+val DividerLight = Color(0xFFECEAE4)         // Subtle warm hairline border
+val PillLight = Color(0xFFF3F1EC)            // Soft warm neutral pill surface
 
-// ── Dark Mode Palette ───────────────────────────────────────────────────────
-val ObsidianCanvasDark = Color(0xFF090A0F)          // Deep obsidian #090A0F canvas
-val TonalSurfaceDark = Color(0xFF12141A)            // Subtle #12141A tonal surfaces
-val PillContainerDark = Color(0xFF181B24)           // Compact pill & chip container on dark canvas
-val HairlineDividerDark = Color.White.copy(alpha = 0.05f) // 0.5dp hairline divider (5% white)
-val HairlineBorderFloating = Color.White.copy(alpha = 0.08f)
+// ── Primary Brand & Menu Accent: Warm Sunset Orange ──────────────────────────
+val WarmSunsetOrange = Color(0xFFFF6B2B)
+val WarmOrangeLight = Color(0xFFFFEFE6)
+val WarmOrangeMid = Color(0xFFFF9E68)
+val DeepInk = Color(0xFF18181B)              // Deep charcoal for hero progress card & bottom nav capsule
 
-// ── Light Mode Palette ──────────────────────────────────────────────────────
-val CanvasLight = Color(0xFFF8FAFC)                 // Clean #F8FAFC canvas
-val SurfacePureLight = Color(0xFFFFFFFF)            // Pure white #FFFFFF surfaces
-val PillContainerLight = Color(0xFFF1F5F9)          // Subtle slate pill container on light canvas
-val HairlineDividerLight = Color(0xFFE2E8F0)        // Subtle #E2E8F0 0.5dp hairline dividers
+// Map ElectricIndigo to WarmSunsetOrange so ALL menus, bottom sheets, switches,
+// active tabs, and interactive controls use the unified Orange palette!
+val ElectricIndigo = WarmSunsetOrange
+val SoftPeachAccent = WarmSunsetOrange
+val SoftPeachLight = WarmOrangeLight
 
-// ── Surgical Accent Palette ─────────────────────────────────────────────────
-val ElectricIndigo = Color(0xFF4F46E5)              // Single Surgical Accent: Electric Royal Indigo
-val ElectricIndigoLight = Color(0xFF818CF8)         // Soft indigo highlight for dark mode badges
-val VividEmerald = Color(0xFF10B981)                // Reserved exclusively for completed checkmarks
-val VividEmeraldLight = Color(0xFF34D399)
-val VividEmeraldContainer = Color(0x2610B981)
-val CleanCyan = Color(0xFF38BDF8)                   // External calendar sync indicator
-val SoftCrimson = Color(0xFFF43F5E)                 // Destructive / high urgency
-val AmberGold = Color(0xFFF59E0B)                   // Warning / medium priority
+// ── Purposeful Semantic Accents (Used Sparingly for Status/Categories) ───────
+val VividEmerald = Color(0xFF10B981)         // Completed checkmarks, Low priority, Habits ring
+val RoyalBlueAccent = Color(0xFF2563EB)      // Calendar/Synced blocks, Streak Shields, 3rd ring
+val CleanCyan = Color(0xFF0EA5E9)
+val AmberGold = Color(0xFFF59E0B)
+val CoralRose = Color(0xFFF43F5E)            // High priority badge & Swipe-to-Delete
+val SoftCrimson = Color(0xFFF43F5E)
 
-// ── Editorial Typography Contrast Tokens ────────────────────────────────────
-val TextPrimaryDark = Color(0xFFF8FAFC)             // Crisp bright title white
-val TextPrimaryLight = Color(0xFF0F172A)            // Deep ink title for light mode
-val TextMutedSlate = Color(0xFF94A3B8)              // 12sp muted slate (#94A3B8) metadata
-val TextSubduedSlate = Color(0xFF64748B)            // Secondary/disabled timestamps & strokes
+// ── Soft Semantic Tints for Priority & Status Pills (No Rainbow Card Soup) ───
+val SoftMintCard = Color(0xFFFFFFFF)
+val SoftMintAccent = VividEmerald
+val SoftMintPill = Color(0xFFE8FBF2)
+val SoftMintText = Color(0xFF047857)
 
-// ── Backward-Compatible Aliases across Repository ───────────────────────────
-val ObsidianBg = ObsidianCanvasDark
-val SurfaceMatte = TonalSurfaceDark
-val SurfaceSheet = TonalSurfaceDark
-val SurfaceContainerDark = PillContainerDark
-val HairlineSpecularBorder = HairlineDividerDark
+val SoftLavenderCard = Color(0xFFFFFFFF)
+val SoftLavenderAccent = RoyalBlueAccent
+val SoftLavenderPill = Color(0xFFEFF6FF)
 
-val ElectricViolet = ElectricIndigo
-val ElectricVioletLight = ElectricIndigoLight
+val SoftButterCard = Color(0xFFFFFFFF)
+val SoftButterAccent = WarmSunsetOrange
+val SoftButterPill = WarmOrangeLight
+val SoftButterText = Color(0xFFC2410C)
 
-val TextPrimary = TextPrimaryDark
-val TextSecondary = TextMutedSlate
-val TextTertiary = TextSubduedSlate
+val SoftCoralPill = Color(0xFFFFE4E6)
+val SoftCoralText = Color(0xFFBE123C)
 
-val BackgroundLight = CanvasLight
-val SurfaceLight = SurfacePureLight
-val SurfaceVariantLight = PillContainerLight
-val OnSurfaceLight = TextPrimaryLight
-val OnSurfaceVariantLight = TextMutedSlate
+// ── Typography Tokens ────────────────────────────────────────────────────────
+val TextPrimaryLight = Color(0xFF141519)
+val TextPrimaryDark = Color(0xFF141519)
+val TextMutedSlate = Color(0xFF71717A)
+val TextSubtleSlate = Color(0xFFA1A1AA)
 
-val CardGradientTop = TonalSurfaceDark
-val CardGradientBottom = TonalSurfaceDark
-val LuxuryCardBrush = Brush.verticalGradient(listOf(TonalSurfaceDark, TonalSurfaceDark))
-
+// ── Extended Semantic Colors (Pure Light Mode Only) ──────────────────────────
 @Immutable
-data class HabitLaneExtendedColors(
-    val isDark: Boolean = true,
-    val primary: Color = ElectricIndigo,
-    val primaryIndigo: Color = ElectricIndigo,
-    val primaryIndigoLight: Color = ElectricIndigoLight,
-    val electricBlue: Color = ElectricIndigo,
-    val focus: Color = ElectricIndigo,
-    val highlight: Color = ElectricIndigoLight,
-    val accent: Color = VividEmerald,
+data class HabitLaneColors(
+    val canvas: Color,
+    val surface: Color,
+    val surfaceElevated: Color,
+    val container: Color = SurfacePureLight,
+    val cardBorder: Color = DividerLight,
+    val divider: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textTertiary: Color,
+    val pillBackground: Color,
+    val primary: Color = WarmSunsetOrange,
+    val accent: Color = WarmSunsetOrange,
+    val focus: Color = WarmSunsetOrange,
+    val highlight: Color = VividEmerald,
     val emerald: Color = VividEmerald,
-    val coral: Color = SoftCrimson,
-    val rose: Color = SoftCrimson,
-    val amber: Color = AmberGold,
-    val cyan: Color = CleanCyan,
-    val background: Color = ObsidianCanvasDark,
-    val canvas: Color = ObsidianCanvasDark,
-    val surface: Color = TonalSurfaceDark,
-    val surfaceLevel2: Color = TonalSurfaceDark,
-    val container: Color = PillContainerDark,
-    val pillBackground: Color = PillContainerDark,
-    val divider: Color = HairlineDividerDark,
-    val border: Color = HairlineDividerDark,
-    val cardBorder: Color = HairlineDividerDark,
-    val textPrimary: Color = TextPrimaryDark,
-    val textSecondary: Color = TextMutedSlate,
-    val textMuted: Color = TextMutedSlate,
-    val textTertiary: Color = TextSubduedSlate,
-    val onSurface: Color = TextPrimaryDark
+    val cyan: Color = RoyalBlueAccent,
+    val amber: Color = WarmSunsetOrange,
+    val isDark: Boolean
 )
 
-val DarkHabitLaneColors = HabitLaneExtendedColors(
-    isDark = true,
-    primary = ElectricIndigo,
-    primaryIndigo = ElectricIndigo,
-    primaryIndigoLight = ElectricIndigoLight,
-    electricBlue = ElectricIndigo,
-    focus = ElectricIndigo,
-    highlight = ElectricIndigoLight,
-    accent = VividEmerald,
-    emerald = VividEmerald,
-    coral = SoftCrimson,
-    rose = SoftCrimson,
-    amber = AmberGold,
-    cyan = CleanCyan,
-    background = ObsidianCanvasDark,
-    canvas = ObsidianCanvasDark,
-    surface = TonalSurfaceDark,
-    surfaceLevel2 = TonalSurfaceDark,
-    container = PillContainerDark,
-    pillBackground = PillContainerDark,
-    divider = HairlineDividerDark,
-    border = HairlineDividerDark,
-    cardBorder = HairlineDividerDark,
-    textPrimary = TextPrimaryDark,
-    textSecondary = TextMutedSlate,
-    textMuted = TextMutedSlate,
-    textTertiary = TextSubduedSlate,
-    onSurface = TextPrimaryDark
-)
-
-val LightHabitLaneColors = HabitLaneExtendedColors(
-    isDark = false,
-    primary = ElectricIndigo,
-    primaryIndigo = ElectricIndigo,
-    primaryIndigoLight = ElectricIndigo,
-    electricBlue = ElectricIndigo,
-    focus = ElectricIndigo,
-    highlight = ElectricIndigo,
-    accent = VividEmerald,
-    emerald = VividEmerald,
-    coral = SoftCrimson,
-    rose = SoftCrimson,
-    amber = AmberGold,
-    cyan = CleanCyan,
-    background = CanvasLight,
+val LightHabitLaneColors = HabitLaneColors(
     canvas = CanvasLight,
     surface = SurfacePureLight,
-    surfaceLevel2 = SurfacePureLight,
-    container = PillContainerLight,
-    pillBackground = PillContainerLight,
-    divider = HairlineDividerLight,
-    border = HairlineDividerLight,
-    cardBorder = HairlineDividerLight,
+    surfaceElevated = Color(0xFFFFFFFF),
+    container = SurfacePureLight,
+    cardBorder = DividerLight,
+    divider = DividerLight,
     textPrimary = TextPrimaryLight,
     textSecondary = TextMutedSlate,
-    textMuted = TextMutedSlate,
-    textTertiary = TextSubduedSlate,
-    onSurface = TextPrimaryLight
+    textTertiary = TextSubtleSlate,
+    pillBackground = PillLight,
+    primary = WarmSunsetOrange,
+    accent = WarmSunsetOrange,
+    focus = WarmSunsetOrange,
+    highlight = VividEmerald,
+    emerald = VividEmerald,
+    cyan = RoyalBlueAccent,
+    amber = WarmSunsetOrange,
+    isDark = false
 )
 
-val LocalHabitLaneColors = staticCompositionLocalOf { DarkHabitLaneColors }
+val DarkHabitLaneColors = LightHabitLaneColors
+
+val LocalHabitLaneColors = staticCompositionLocalOf { LightHabitLaneColors }
+
+// ── Backward-Compatible Legacy Aliases ───────────────────────────────────────
+val CanvasDark = CanvasLight
+val SurfaceTonalDark = SurfacePureLight
+val DividerDark = DividerLight
+val ObsidianBg = CanvasLight
+val SurfaceMatte = SurfacePureLight
+val SurfaceElevated = SurfacePureLight
+val SurfaceGlassBorder = DividerLight
+val TextPrimary = TextPrimaryLight
+val TextSecondary = TextMutedSlate
+val TextDisabled = TextSubtleSlate
+val EmeraldMint = VividEmerald
+val SoftViolet = RoyalBlueAccent

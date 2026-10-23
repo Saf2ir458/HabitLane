@@ -5,31 +5,18 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Upper-Left Parallel 45° Bar -->
+    <!-- Subtle inner dark charcoal squircle badge for high contrast luxury emblem -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M 40,49 L 55,34"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="10" />
+        android:fillColor="#18181B"
+        android:pathData="M54,24 C72,24 84,36 84,54 C84,72 72,84 54,84 C36,84 24,72 24,54 C24,36 36,24 54,24 Z" />
 
-    <!-- Center 45° Bar with 90° Checkmark Hook on Left -->
+    <!-- Bold geometric upward HabitLane ribbon + checkmark silhouette in crisp white -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M 31,58 L 41,68 L 73,36"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="10" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,55 L42,49 L49,56 L67,38 L73,44 L49,68 Z" />
 
-    <!-- Lower-Right Parallel 45° Bar -->
+    <!-- Secondary parallel momentum lane bar in warm sunset orange -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M 51,72 L 75,48"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="10" />
-
+        android:fillColor="#FF7A2F"
+        android:pathData="M38,42 L53,27 L58,32 L43,47 Z" />
 </vector>

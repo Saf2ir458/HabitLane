@@ -265,6 +265,8 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private val userPrefs = com.habitlane.app.data.local.UserPreferencesManager.getInstance(application)
+
     fun toggleHabit(habitId: Long) {
         viewModelScope.launch {
             val today = LocalDate.now()
@@ -289,6 +291,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
                 val newStreak = habit.streakCount + 1
                 val newBest = max(habit.bestStreak, newStreak)
                 db.habitDao().updateHabit(habit.copy(streakCount = newStreak, bestStreak = newBest))
+                userPrefs.awardXp(20)
             }
         }
     }
@@ -296,6 +299,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     fun toggleCare(protocolId: Long) {
         viewModelScope.launch {
             careRepository.toggleCareCompletion(protocolId)
+            userPrefs.awardXp(15)
             refreshTrigger.value += 1
         }
     }

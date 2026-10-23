@@ -1,5 +1,6 @@
 package com.habitlane.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,13 +41,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-// ── Material 3 tonal elevation palette ──────────────────────────────────────
-private val M3SurfaceContainer       = Color(0xFF13151B)
-private val M3SurfaceContainerHigh   = Color(0xFF13151B)
-private val M3TextPrimary            = Color(0xFFF8FAFC)
-private val M3TextSecondary          = Color(0xFF94A3B8)
-private val M3TextTertiary           = Color(0xFF64748B)
+import com.habitlane.app.ui.theme.CleanCyan
+import com.habitlane.app.ui.theme.ElectricIndigo
+import com.habitlane.app.ui.theme.HabitLaneTheme
+import com.habitlane.app.ui.theme.VividEmerald
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,11 +55,12 @@ fun QuickAddMenuSheet(
     onSelectRoutine: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extendedColors = HabitLaneTheme.extendedColors
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = M3SurfaceContainerHigh,
+        containerColor = extendedColors.surface,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
@@ -68,14 +68,15 @@ fun QuickAddMenuSheet(
                     .padding(vertical = 12.dp)
                     .size(width = 36.dp, height = 4.dp)
                     .clip(CircleShape)
-                    .background(M3TextTertiary)
+                    .background(extendedColors.textTertiary.copy(alpha = 0.4f))
             )
         }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column {
@@ -83,13 +84,13 @@ fun QuickAddMenuSheet(
                     text = "Quick Create",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = M3TextPrimary
+                    color = extendedColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "What would you like to add to your flow?",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = M3TextSecondary
+                    color = extendedColors.textSecondary
                 )
             }
 
@@ -100,8 +101,11 @@ fun QuickAddMenuSheet(
                 title = "New Task",
                 subtitle = "Checklist item with duration & priority auto-scheduling",
                 icon = Icons.Default.Checklist,
-                accentColor = Color(0xFF10B981),
-                onClick = onSelectTask
+                accentColor = VividEmerald,
+                onClick = {
+                    onDismiss()
+                    onSelectTask()
+                }
             )
 
             // Option 2: Time Block (TimeTune-style)
@@ -109,8 +113,11 @@ fun QuickAddMenuSheet(
                 title = "Time Block",
                 subtitle = "TimeTune-style personal block with dedicated start/end times",
                 icon = Icons.Default.Schedule,
-                accentColor = Color(0xFF78D9EC),
-                onClick = onSelectTimeBlock
+                accentColor = CleanCyan,
+                onClick = {
+                    onDismiss()
+                    onSelectTimeBlock()
+                }
             )
 
             // Option 3: New Routine
@@ -118,8 +125,11 @@ fun QuickAddMenuSheet(
                 title = "New Routine",
                 subtitle = "Multi-step repeatable sequence (Morning, Study, Gym)",
                 icon = Icons.Default.Repeat,
-                accentColor = Color(0xFF8AB4F8),
-                onClick = onSelectRoutine
+                accentColor = ElectricIndigo,
+                onClick = {
+                    onDismiss()
+                    onSelectRoutine()
+                }
             )
 
             Spacer(modifier = Modifier.height(20.dp))
@@ -135,6 +145,8 @@ private fun QuickAddOptionCard(
     accentColor: Color,
     onClick: () -> Unit
 ) {
+    val extendedColors = HabitLaneTheme.extendedColors
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -143,8 +155,8 @@ private fun QuickAddOptionCard(
                 indication = ripple(color = accentColor)
             ) { onClick() },
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = M3SurfaceContainer),
-        border = null
+        colors = CardDefaults.cardColors(containerColor = extendedColors.pillBackground),
+        border = BorderStroke(0.5.dp, extendedColors.divider)
     ) {
         Row(
             modifier = Modifier
@@ -162,7 +174,7 @@ private fun QuickAddOptionCard(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(accentColor.copy(alpha = 0.10f)),
+                        .background(accentColor.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -177,14 +189,14 @@ private fun QuickAddOptionCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = M3TextPrimary
+                        fontWeight = FontWeight.SemiBold,
+                        color = extendedColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = M3TextSecondary,
+                        color = extendedColors.textSecondary,
                         lineHeight = 16.sp
                     )
                 }
@@ -195,7 +207,7 @@ private fun QuickAddOptionCard(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = M3TextTertiary,
+                tint = extendedColors.textTertiary,
                 modifier = Modifier.size(20.dp)
             )
         }

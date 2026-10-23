@@ -1,8 +1,8 @@
 package com.habitlane.app.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Person
@@ -55,19 +56,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habitlane.app.ui.theme.ElectricIndigo
+import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.SectionHeaderStyle
-import com.habitlane.app.ui.theme.TextPrimary
-import com.habitlane.app.ui.theme.TextSecondary
-import com.habitlane.app.ui.theme.TextTertiary
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
-
-private val M3SurfaceContainer = Color(0xFF13151B)
-private val M3SurfaceSheet = Color(0xFF13151B)
-private val M3SurfaceContainerHighest = Color(0xFF1A1D24)
-private val M3TextPrimary = Color(0xFFF8FAFC)
-private val M3TextSecondary = Color(0xFF94A3B8)
-private val M3TextTertiary = Color(0xFF64748B)
 
 data class TimeBlockCategoryOption(
     val label: String,
@@ -76,10 +69,10 @@ data class TimeBlockCategoryOption(
 )
 
 val TIME_BLOCK_CATEGORIES = listOf(
-    TimeBlockCategoryOption("Leisure / Family", "#C58AF9", Icons.Default.Movie),
-    TimeBlockCategoryOption("Personal", "#78D9EC", Icons.Default.Person),
-    TimeBlockCategoryOption("Health / Fitness", "#81C995", Icons.Default.FitnessCenter),
-    TimeBlockCategoryOption("Study / Work", "#FDD663", Icons.Default.Work)
+    TimeBlockCategoryOption("Leisure / Family", "#4F46E5", Icons.Default.Movie),
+    TimeBlockCategoryOption("Personal", "#38BDF8", Icons.Default.Person),
+    TimeBlockCategoryOption("Health / Fitness", "#10B981", Icons.Default.FitnessCenter),
+    TimeBlockCategoryOption("Study / Work", "#F59E0B", Icons.Default.Work)
 )
 
 private val DURATION_PRESETS = listOf(
@@ -97,6 +90,7 @@ fun CreateTimeBlockSheet(
     onSave: (title: String, startHour: Int, startMinute: Int, durationMinutes: Int, colorHex: String, category: String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extendedColors = HabitLaneTheme.extendedColors
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
 
@@ -106,7 +100,7 @@ fun CreateTimeBlockSheet(
     }
 
     var title by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf(TIME_BLOCK_CATEGORIES[1]) } // Default Personal (Cyan)
+    var selectedCategory by remember { mutableStateOf(TIME_BLOCK_CATEGORIES[1]) } // Default Personal
     var startHour by remember { mutableIntStateOf(initialHour) }
     var startMinute by remember { mutableIntStateOf(0) }
     var durationMinutes by remember { mutableIntStateOf(60) } // Default 1 hour
@@ -122,7 +116,7 @@ fun CreateTimeBlockSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = M3SurfaceSheet,
+        containerColor = extendedColors.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(
@@ -130,14 +124,16 @@ fun CreateTimeBlockSheet(
                     .padding(vertical = 10.dp)
                     .size(width = 32.dp, height = 4.dp)
                     .clip(CircleShape)
-                    .background(M3TextTertiary)
+                    .background(extendedColors.textTertiary.copy(alpha = 0.4f))
             )
         }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .imePadding()
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header
@@ -151,13 +147,13 @@ fun CreateTimeBlockSheet(
                         text = "New Time Block",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = M3TextPrimary
+                        color = extendedColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Lock in a dedicated window on your timeline",
                         style = MaterialTheme.typography.bodySmall,
-                        color = M3TextSecondary
+                        color = extendedColors.textSecondary
                     )
                 }
 
@@ -183,19 +179,19 @@ fun CreateTimeBlockSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Block Title (e.g. Gym session, Movie)", color = M3TextSecondary) },
+                label = { Text("Block Title (e.g. Gym session, Movie)", color = extendedColors.textSecondary) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = M3SurfaceContainer,
-                    unfocusedContainerColor = M3SurfaceContainer,
-                    focusedBorderColor = activeAccent,
-                    unfocusedBorderColor = M3SurfaceContainerHighest,
-                    focusedLabelColor = activeAccent,
-                    unfocusedLabelColor = M3TextSecondary,
-                    focusedTextColor = M3TextPrimary,
-                    unfocusedTextColor = M3TextPrimary
+                    focusedContainerColor = extendedColors.pillBackground,
+                    unfocusedContainerColor = extendedColors.pillBackground,
+                    focusedBorderColor = ElectricIndigo,
+                    unfocusedBorderColor = extendedColors.divider,
+                    focusedLabelColor = ElectricIndigo,
+                    unfocusedLabelColor = extendedColors.textSecondary,
+                    focusedTextColor = extendedColors.textPrimary,
+                    unfocusedTextColor = extendedColors.textPrimary
                 )
             )
 
@@ -216,7 +212,11 @@ fun CreateTimeBlockSheet(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { selectedCategory = cat },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) catColor.copy(alpha = 0.20f) else M3SurfaceContainer
+                            color = if (isSelected) catColor.copy(alpha = 0.18f) else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                0.5.dp,
+                                if (isSelected) catColor else extendedColors.divider
+                            )
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -226,14 +226,14 @@ fun CreateTimeBlockSheet(
                                 Icon(
                                     imageVector = cat.icon,
                                     contentDescription = null,
-                                    tint = if (isSelected) catColor else M3TextSecondary,
+                                    tint = if (isSelected) catColor else extendedColors.textSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
                                     text = cat.label,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) M3TextPrimary else M3TextSecondary,
+                                    color = if (isSelected) extendedColors.textPrimary else extendedColors.textSecondary,
                                     fontSize = 11.sp
                                 )
                             }
@@ -250,7 +250,8 @@ fun CreateTimeBlockSheet(
                 )
                 Surface(
                     shape = RoundedCornerShape(14.dp),
-                    color = M3SurfaceContainer,
+                    color = extendedColors.pillBackground,
+                    border = BorderStroke(0.5.dp, extendedColors.divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -260,7 +261,10 @@ fun CreateTimeBlockSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
@@ -271,24 +275,32 @@ fun CreateTimeBlockSheet(
                                 text = startTime.format(timeFormatter),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = M3TextPrimary
+                                color = extendedColors.textPrimary
                             )
                         }
 
                         // Steppers
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             IconButton(
                                 onClick = {
                                     startHour = if (startHour == 0) 23 else startHour - 1
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Hour minus", tint = M3TextSecondary, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Default.Remove,
+                                    contentDescription = "Hour minus",
+                                    tint = extendedColors.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                             Text(
                                 text = "Hour",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = M3TextTertiary
+                                color = extendedColors.textTertiary
                             )
                             IconButton(
                                 onClick = {
@@ -296,7 +308,12 @@ fun CreateTimeBlockSheet(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Hour plus", tint = M3TextSecondary, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "Hour plus",
+                                    tint = extendedColors.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
 
                             Spacer(modifier = Modifier.width(8.dp))
@@ -307,12 +324,17 @@ fun CreateTimeBlockSheet(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Min minus", tint = M3TextSecondary, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Default.Remove,
+                                    contentDescription = "Min minus",
+                                    tint = extendedColors.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                             Text(
                                 text = "Min",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = M3TextTertiary
+                                color = extendedColors.textTertiary
                             )
                             IconButton(
                                 onClick = {
@@ -320,7 +342,12 @@ fun CreateTimeBlockSheet(
                                 },
                                 modifier = Modifier.size(32.dp)
                             ) {
-                                Icon(Icons.Default.Add, contentDescription = "Min plus", tint = M3TextSecondary, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.Default.Add,
+                                    contentDescription = "Min plus",
+                                    tint = extendedColors.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
@@ -356,13 +383,17 @@ fun CreateTimeBlockSheet(
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable { durationMinutes = mins },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) activeAccent else M3SurfaceContainer
+                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                0.5.dp,
+                                if (isSelected) ElectricIndigo else extendedColors.divider
+                            )
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) Color(0xFF101214) else M3TextSecondary,
+                                color = if (isSelected) Color.White else extendedColors.textSecondary,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
@@ -379,7 +410,7 @@ fun CreateTimeBlockSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = M3TextSecondary)
+                    Text("Cancel", color = extendedColors.textSecondary)
                 }
                 Spacer(modifier = Modifier.width(10.dp))
                 Button(
@@ -399,14 +430,15 @@ fun CreateTimeBlockSheet(
                     },
                     enabled = title.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = activeAccent,
-                        contentColor = Color(0xFF101214)
+                        containerColor = ElectricIndigo,
+                        contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.height(44.dp)
                 ) {
                     Text(
                         "Save to Timeline",
+                        color = Color.White,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )

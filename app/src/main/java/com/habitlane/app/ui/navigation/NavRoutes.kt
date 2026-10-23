@@ -1,6 +1,7 @@
 package com.habitlane.app.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Home
@@ -42,11 +43,17 @@ sealed interface TopLevelDestination {
         override val title: String = "Focus"
         override val icon: ImageVector = Icons.Default.Timer
     }
+
+    @Serializable
+    data object Insights : TopLevelDestination {
+        override val title: String = "Insights"
+        override val icon: ImageVector = Icons.Default.BarChart
+    }
 }
 
 @Serializable
 data class RoutineDetailDestination(
     val routineId: Long,
     val routineTitle: String,
-    val accentColorHex: String = "#6366F1"
+    val accentColorHex: String = "#4F46E5"
 )

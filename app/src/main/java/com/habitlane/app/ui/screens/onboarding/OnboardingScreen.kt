@@ -63,6 +63,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habitlane.app.ui.components.HabitLaneLogoBadge
 import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.TextMutedSlate
@@ -97,54 +98,11 @@ fun OnboardingScreen(
             Column(
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                // Brand Emblem (Matches New Electric Royal Indigo Launcher Icon)
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(ElectricIndigo),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Canvas(modifier = Modifier.size(38.dp)) {
-                        val w = size.width
-                        val h = size.height
-                        val stroke = Stroke(
-                            width = 4.2.dp.toPx(),
-                            cap = StrokeCap.Round,
-                            join = StrokeJoin.Round
-                        )
-
-                        // Upper-left 45° bar
-                        drawLine(
-                            color = Color.White,
-                            start = Offset(0.28f * w, 0.42f * h),
-                            end = Offset(0.52f * w, 0.18f * h),
-                            strokeWidth = stroke.width,
-                            cap = StrokeCap.Round
-                        )
-
-                        // Center 45° bar with 90° checkmark hook on left
-                        val hookPath = Path().apply {
-                            moveTo(0.14f * w, 0.56f * h)
-                            lineTo(0.30f * w, 0.72f * h)
-                            lineTo(0.82f * w, 0.20f * h)
-                        }
-                        drawPath(
-                            path = hookPath,
-                            color = Color.White,
-                            style = stroke
-                        )
-
-                        // Lower-right 45° bar
-                        drawLine(
-                            color = Color.White,
-                            start = Offset(0.46f * w, 0.78f * h),
-                            end = Offset(0.85f * w, 0.39f * h),
-                            strokeWidth = stroke.width,
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
+                // Brand Emblem (Matches New Warm Sunset Orange & Deep Charcoal HabitLane Logo)
+                HabitLaneLogoBadge(
+                    size = 64.dp,
+                    cornerRadius = 18.dp
+                )
 
                 // Editorial Welcome Header
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

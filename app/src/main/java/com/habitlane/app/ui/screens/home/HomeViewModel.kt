@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.habitlane.app.data.local.AppThemeMode
 import com.habitlane.app.data.local.DatabaseSeeder
 import com.habitlane.app.data.local.HabitLaneDatabase
+import com.habitlane.app.data.local.MomentumState
 import com.habitlane.app.data.local.UserPreferencesManager
 import com.habitlane.app.data.local.entity.CareProtocol
 import com.habitlane.app.data.local.entity.Habit
@@ -48,12 +49,14 @@ data class HomeUiState(
     val userName: String = "Friend",
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val soundAndHapticsEnabled: Boolean = true,
+    val momentum: MomentumState = MomentumState(),
     val completionPercentage: Int = 0,
     val tasksCountText: String = "0/0",
     val habitsCountText: String = "0/0",
     val routinesCountText: String = "0/0",
     val activeRoutines: List<RoutineItemData> = emptyList(),
     val timelineEntries: List<TimelineEntry> = emptyList(),
+    val todayTasks: List<TaskItem> = emptyList(),
     val careStatuses: List<CareStatus> = emptyList(),
     val isShifting: Boolean = false,
     val isSyncingCalendar: Boolean = false,
@@ -76,6 +79,7 @@ data class HomeUiState(
 
 private data class TimelineResult(
     val entries: List<TimelineEntry>,
+    val todayTasks: List<TaskItem>,
     val yesterdayUnfinished: List<TaskItem>,
     val pinnedAllDayBlocks: List<TimeBlock>,
     val totalCommitted: Int,
@@ -87,6 +91,7 @@ private data class TimelineResult(
 
 private data class SubBundle1(
     val timeline: List<TimelineEntry>,
+    val todayTasks: List<TaskItem>,
     val habits: List<Pair<Habit, Boolean>>,
     val steps: List<RoutineStep>,
     val yesterdayTasks: List<TaskItem>,
@@ -110,7 +115,8 @@ private data class SubBundle2(
 private data class UserPrefsSnapshot(
     val userName: String,
     val themeMode: AppThemeMode,
-    val soundAndHapticsEnabled: Boolean
+    val soundAndHapticsEnabled: Boolean,
+    val momentum: MomentumState
 )
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
@@ -138,6 +144,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<HomeUiState>
 
     init {
+        userPrefs.evaluateDailyStreakAndShields()
         val today = LocalDate.now()
         val zoneId = ZoneId.systemDefault()
         val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
@@ -262,6 +269,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
             TimelineResult(
                 entries = sortedEntries,
+                todayTasks = todayTasks,
                 yesterdayUnfinished = yesterdayUnfinished,
                 pinnedAllDayBlocks = pinnedAllDayBlocks,
                 totalCommitted = totalCommitted,
@@ -285,6 +293,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val subBundle1 = combine(timelineWithCapacityFlow, habitsWithLogsFlow, routineStepsFlow) { res, habits, steps ->
             SubBundle1(
                 timeline = res.entries,
+                todayTasks = res.todayTasks,
                 habits = habits,
                 steps = steps,
                 yesterdayTasks = res.yesterdayUnfinished,
@@ -317,13 +326,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val prefsFlow = combine(
             userPrefs.userName,
             userPrefs.themeMode,
-            userPrefs.soundAndHapticsEnabled
-        ) { name, theme, sound ->
-            UserPrefsSnapshot(name, theme, sound)
+            userPrefs.soundAndHapticsEnabled,
+            userPrefs.momentumState
+        ) { name, theme, sound, momentum ->
+            UserPrefsSnapshot(name, theme, sound, momentum)
         }
 
         uiState = combine(subBundle1, subBundle2, isRolloverDismissedFlow, prefsFlow) { b1, b2, rolloverDismissed, userSnapshot ->
-            val tasks = b1.timeline.filterIsInstance<TimelineEntry.TaskEntry>().map { it.task }
+            val tasks = b1.todayTasks
             val completedTasks = tasks.count { it.isCompleted }
             val totalTasks = tasks.size
 
@@ -344,12 +354,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 userName = userSnapshot.userName,
                 themeMode = userSnapshot.themeMode,
                 soundAndHapticsEnabled = userSnapshot.soundAndHapticsEnabled,
+                momentum = userSnapshot.momentum,
                 completionPercentage = calculatedPercentage,
                 tasksCountText = "$completedTasks/$totalTasks",
                 habitsCountText = "$completedHabits/$totalHabits",
                 routinesCountText = "$completedRoutineSteps/$totalRoutineSteps",
                 activeRoutines = b2.routines,
                 timelineEntries = b1.timeline,
+                todayTasks = b1.todayTasks,
                 careStatuses = b2.care,
                 isShifting = b2.isShifting,
                 isSyncingCalendar = b2.isSyncing,
@@ -369,7 +381,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = HomeUiState(
                 userName = userPrefs.userName.value,
                 themeMode = userPrefs.themeMode.value,
-                soundAndHapticsEnabled = userPrefs.soundAndHapticsEnabled.value
+                soundAndHapticsEnabled = userPrefs.soundAndHapticsEnabled.value,
+                momentum = userPrefs.momentumState.value
             )
         )
 
@@ -402,6 +415,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun wipeAllData() {
         viewModelScope.launch {
             DatabaseSeeder.wipeAllData(db)
+            userPrefs.resetGamificationData()
             syncMessageFlow.value = "All data wiped. Clean slate restored."
         }
     }
@@ -414,16 +428,69 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun lockInMorningTopThree(taskIds: Set<Long>) {
+        val earned = userPrefs.lockInMorningTopThree(taskIds)
+        if (earned > 0) {
+            syncMessageFlow.value = "Top-${taskIds.size} Focus locked in! +$earned XP earned"
+        } else {
+            syncMessageFlow.value = "Top-${taskIds.size} Focus updated for today"
+        }
+    }
+
+    fun completeEveningReview(mood: String, rolloverUnfinishedToTomorrow: Boolean) {
+        viewModelScope.launch {
+            if (rolloverUnfinishedToTomorrow) {
+                val unfinished = uiState.value.todayTasks.filter { !it.isCompleted }
+                if (unfinished.isNotEmpty()) {
+                    val tomorrowNineAm = LocalDateTime.of(LocalDate.now().plusDays(1), LocalTime.of(9, 0))
+                        .atZone(ZoneId.systemDefault())
+                        .toInstant()
+                        .toEpochMilli()
+                    unfinished.forEach { task ->
+                        taskRepository.updateTask(task.copy(scheduledTime = tomorrowNineAm))
+                    }
+                }
+            }
+            val earned = userPrefs.completeEveningReview(mood)
+            if (earned > 0) {
+                syncMessageFlow.value = "Evening Wind-Down complete! +$earned XP • Streak safe"
+            } else {
+                syncMessageFlow.value = "Evening reflection updated"
+            }
+        }
+    }
+
+    fun dismissShieldNotice() {
+        userPrefs.clearShieldNotice()
+    }
+
     fun toggleTask(task: TaskItem) {
         viewModelScope.launch {
-            taskRepository.updateTask(task.copy(isCompleted = !task.isCompleted))
+            val markingDone = !task.isCompleted
+            val updated = task.copy(isCompleted = markingDone)
+            taskRepository.updateTask(updated)
+            if (markingDone) {
+                val basePoints = if (task.priority == 1) 25 else 15
+                val earned = userPrefs.awardXp(basePoints)
+                val completedIds = uiState.value.todayTasks
+                    .filter { it.isCompleted || it.id == task.id }
+                    .map { it.id }
+                    .toSet()
+                val top3Bonus = userPrefs.checkAndAwardTopThreeCompletionBonus(completedIds)
+                if (top3Bonus > 0) {
+                    if (uiState.value.soundAndHapticsEnabled) {
+                        soundManager.playCompleteChime()
+                    }
+                    syncMessageFlow.value = "★ All Top-3 Focus tasks crushed! +${earned + top3Bonus} XP!"
+                }
+            }
         }
     }
 
     fun toggleTask(taskId: Long) {
         viewModelScope.launch {
             val task = taskRepository.getTaskById(taskId) ?: return@launch
-            taskRepository.updateTask(task.copy(isCompleted = !task.isCompleted))
+            toggleTask(task)
         }
     }
 
@@ -457,8 +524,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val existing = db.habitLogDao().getLogForHabitOnDate(habit.id, startOfDay, endOfDay)
             if (existing != null) {
                 db.habitLogDao().deleteLogForDate(habit.id, startOfDay, endOfDay)
+                val newStreak = (habit.streakCount - 1).coerceAtLeast(0)
+                db.habitDao().updateHabit(habit.copy(streakCount = newStreak))
             } else {
                 db.habitLogDao().insertLog(HabitLog(habitId = habit.id, completedDate = startOfDay))
+                val newStreak = habit.streakCount + 1
+                val newBest = maxOf(habit.bestStreak, newStreak)
+                db.habitDao().updateHabit(habit.copy(streakCount = newStreak, bestStreak = newBest))
+                userPrefs.awardXp(20)
             }
         }
     }
@@ -492,6 +565,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleCare(protocolId: Long) {
         viewModelScope.launch {
             careRepository.toggleCareCompletion(protocolId)
+            userPrefs.awardXp(15)
             isShiftingFlow.value = !isShiftingFlow.value
         }
     }

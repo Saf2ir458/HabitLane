@@ -616,7 +616,7 @@ private fun CreateRoutineDialog(
                                 .clip(CircleShape)
                                 .background(color)
                                 .border(
-                                    BorderStroke(2.dp, if (isSelected) Color.White else Color.Transparent),
+                                    BorderStroke(2.dp, if (isSelected) extendedColors.textPrimary else Color.Transparent),
                                     CircleShape
                                 )
                                 .clickable { selectedColor = hex },
@@ -728,7 +728,7 @@ private fun CreateHabitDialog(
                                 .clip(CircleShape)
                                 .background(color)
                                 .border(
-                                    BorderStroke(2.dp, if (isSelected) Color.White else Color.Transparent),
+                                    BorderStroke(2.dp, if (isSelected) extendedColors.textPrimary else Color.Transparent),
                                     CircleShape
                                 )
                                 .clickable { selectedColor = hex },

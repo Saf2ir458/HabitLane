@@ -1,10 +1,8 @@
 package com.habitlane.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,14 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,10 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -64,20 +56,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habitlane.app.ui.theme.ElectricIndigo
+import com.habitlane.app.ui.theme.HabitLaneTheme
 import kotlinx.coroutines.delay
-
-private val M3SurfaceSheet = Color(0xFF13151B)
-private val M3SurfaceContainerHighest = Color(0xFF1A1D24)
-private val M3Primary = Color(0xFF4F46E5)
-private val M3TextPrimary = Color(0xFFF8FAFC)
-private val M3TextSecondary = Color(0xFF94A3B8)
-private val M3TextTertiary = Color(0xFF64748B)
 
 /**
  * Google-Grade "Quick Add" Bottom Sheet (Google Tasks Style):
  * - Soft input field with automatic keyboard focus: "New task or block..."
- * - Row of compact horizontal pill chips: [📅 Date/Time] [⏱️ 15m/30m/1h] [🏷️ Category] [⭐ Priority]
- * - Circular blue Save button that lights up when text is entered.
+ * - Row of compact horizontal pill chips: [⏱️ 15m/30m/60m/90m] [⭐ Priority]
+ * - Circular Indigo Save button that lights up when text is entered.
+ * - Adapts seamlessly to both Dark Mode and Light Mode.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +74,7 @@ fun GoogleQuickAddSheet(
     onSaveTask: (title: String, durationMinutes: Int, priority: Int) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extendedColors = HabitLaneTheme.extendedColors
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
@@ -93,7 +82,6 @@ fun GoogleQuickAddSheet(
     var title by remember { mutableStateOf("") }
     var selectedDuration by remember { mutableIntStateOf(15) }
     var selectedPriority by remember { mutableIntStateOf(2) } // Medium default
-    var selectedCategory by remember { mutableStateOf("Personal") }
 
     val durationPresets = listOf(15, 30, 60, 90)
     val priorityPresets = listOf(
@@ -110,7 +98,7 @@ fun GoogleQuickAddSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = M3SurfaceSheet,
+        containerColor = extendedColors.surface,
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         dragHandle = {
             Box(
@@ -118,7 +106,7 @@ fun GoogleQuickAddSheet(
                     .padding(vertical = 10.dp)
                     .size(width = 32.dp, height = 4.dp)
                     .clip(CircleShape)
-                    .background(M3TextTertiary)
+                    .background(extendedColors.textTertiary.copy(alpha = 0.4f))
             )
         }
     ) {
@@ -138,12 +126,12 @@ fun GoogleQuickAddSheet(
                     .fillMaxWidth()
                     .focusRequester(focusRequester),
                 textStyle = TextStyle(
-                    color = M3TextPrimary,
+                    color = extendedColors.textPrimary,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Normal,
                     lineHeight = 24.sp
                 ),
-                cursorBrush = SolidColor(M3Primary),
+                cursorBrush = SolidColor(ElectricIndigo),
                 singleLine = true,
                 maxLines = 1,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -162,7 +150,7 @@ fun GoogleQuickAddSheet(
                         if (title.isEmpty()) {
                             Text(
                                 text = "Quick scribble a task (e.g. Buy milk)...",
-                                color = M3TextTertiary,
+                                color = extendedColors.textTertiary,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Normal
                             )
@@ -214,19 +202,19 @@ fun GoogleQuickAddSheet(
                 Text(
                     text = "Today • Auto-scheduled",
                     style = MaterialTheme.typography.bodySmall,
-                    color = M3TextSecondary,
+                    color = extendedColors.textSecondary,
                     fontSize = 12.sp
                 )
 
-                // Clean Circular Blue/Emerald Save Button
+                // Clean Circular Indigo Save Button
                 val isEnabled = title.isNotBlank()
                 val saveBgColor by animateColorAsState(
-                    targetValue = if (isEnabled) M3Primary else M3SurfaceContainerHighest,
+                    targetValue = if (isEnabled) ElectricIndigo else extendedColors.pillBackground,
                     animationSpec = tween(durationMillis = 150),
                     label = "saveBtnBg"
                 )
                 val iconColor by animateColorAsState(
-                    targetValue = if (isEnabled) Color.White else M3TextTertiary,
+                    targetValue = if (isEnabled) Color.White else extendedColors.textTertiary,
                     animationSpec = tween(durationMillis = 150),
                     label = "saveBtnIcon"
                 )
@@ -269,17 +257,22 @@ private fun GooglePillChip(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val chipBg = if (isSelected) M3Primary.copy(alpha = 0.16f) else M3SurfaceContainerHighest
-    val textColor = if (isSelected) M3Primary else M3TextSecondary
+    val extendedColors = HabitLaneTheme.extendedColors
+    val chipBg = if (isSelected) ElectricIndigo.copy(alpha = 0.16f) else extendedColors.pillBackground
+    val textColor = if (isSelected) ElectricIndigo else extendedColors.textSecondary
 
     Surface(
         shape = CircleShape,
         color = chipBg,
+        border = BorderStroke(
+            0.5.dp,
+            if (isSelected) ElectricIndigo.copy(alpha = 0.4f) else extendedColors.divider
+        ),
         modifier = Modifier
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = M3Primary)
+                indication = ripple(color = ElectricIndigo)
             ) { onClick() }
     ) {
         Row(

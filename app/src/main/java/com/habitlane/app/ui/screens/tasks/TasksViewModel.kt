@@ -104,6 +104,8 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
+    private val userPrefs = com.habitlane.app.data.local.UserPreferencesManager.getInstance(application)
+
     fun setFilter(filter: TaskFilter) {
         selectedFilterFlow.value = filter
     }
@@ -114,7 +116,11 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleTask(task: TaskItem) {
         viewModelScope.launch {
-            taskRepository.updateTask(task.copy(isCompleted = !task.isCompleted))
+            val markingDone = !task.isCompleted
+            taskRepository.updateTask(task.copy(isCompleted = markingDone))
+            if (markingDone) {
+                userPrefs.awardXp(if (task.priority == 1) 25 else 15)
+            }
         }
     }
 

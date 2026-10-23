@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,17 +32,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habitlane.app.ui.theme.CleanCyan
+import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
-
-// ── Material 3 tonal elevation palette ──────────────────────────────────────
-private val M3SurfaceContainer       = Color(0xFF1A1C1E)
-private val M3SurfaceContainerHigh   = Color(0xFF212325)
-private val M3SurfaceContainerHighest = Color(0xFF2B2D30)
-private val M3Primary               = Color(0xFF8AB4F8)
-private val M3Success               = Color(0xFF81C995)
-private val M3Cyan                  = Color(0xFF78D9EC)
-private val M3TextPrimary           = Color(0xFFE3E3E3)
-private val M3TextSecondary         = Color(0xFF9AA0A6)
+import com.habitlane.app.ui.theme.VividEmerald
 
 @Composable
 fun CircularProgressCard(
@@ -54,7 +46,6 @@ fun CircularProgressCard(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
-
     val progressFloat = (completionPercentage.coerceIn(0, 100)) / 100f
 
     val animatedProgress by animateFloatAsState(
@@ -69,24 +60,22 @@ fun CircularProgressCard(
         label = "ringPercentage"
     )
 
-    // Multi-stop Material 3 sweep gradient (Google Blue -> Soft Green -> Calendar Cyan -> Google Blue)
     val ringGradient = remember {
         Brush.sweepGradient(
             listOf(
-                M3Primary,
-                M3Success,
-                M3Cyan,
-                M3Primary
+                ElectricIndigo,
+                VividEmerald,
+                CleanCyan,
+                ElectricIndigo
             )
         )
     }
 
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = M3SurfaceContainer),
-        border = null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        color = extendedColors.surface,
+        border = BorderStroke(0.5.dp, extendedColors.divider)
     ) {
         Column(
             modifier = Modifier
@@ -95,21 +84,19 @@ fun CircularProgressCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Circular Progress Ring
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(136.dp)
             ) {
+                val trackColor = extendedColors.pillBackground
                 Canvas(modifier = Modifier.size(122.dp)) {
                     val strokeWidth = 9.dp.toPx()
 
-                    // Background Track — solid tonal surface
                     drawCircle(
-                        color = M3SurfaceContainerHighest,
+                        color = trackColor,
                         style = Stroke(width = strokeWidth)
                     )
 
-                    // Foreground Sweep Gradient Arc
                     if (animatedProgress > 0f) {
                         drawArc(
                             brush = ringGradient,
@@ -121,26 +108,24 @@ fun CircularProgressCard(
                     }
                 }
 
-                // Inner Ring Text
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "$animatedPercentage%",
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
-                        color = M3TextPrimary,
+                        color = extendedColors.textPrimary,
                         fontSize = 28.sp,
                         letterSpacing = (-0.5).sp
                     )
                     Text(
                         text = "Daily Flow",
                         style = MaterialTheme.typography.labelSmall,
-                        color = M3TextSecondary,
+                        color = extendedColors.textSecondary,
                         fontSize = 12.sp
                     )
                 }
             }
 
-            // Stat Summary Pills
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -149,17 +134,17 @@ fun CircularProgressCard(
                 StatPill(
                     countText = tasksCount,
                     label = "Tasks",
-                    accentColor = M3Cyan
+                    accentColor = CleanCyan
                 )
                 StatPill(
                     countText = habitsCount,
                     label = "Habits",
-                    accentColor = M3Success
+                    accentColor = VividEmerald
                 )
                 StatPill(
                     countText = routinesCount,
                     label = "Routines",
-                    accentColor = M3Primary
+                    accentColor = ElectricIndigo
                 )
             }
         }
@@ -173,9 +158,12 @@ private fun StatPill(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
+    val extendedColors = HabitLaneTheme.extendedColors
+
     Surface(
         shape = CircleShape,
-        color = M3SurfaceContainerHigh,
+        color = extendedColors.pillBackground,
+        border = BorderStroke(0.5.dp, extendedColors.divider),
         modifier = modifier
     ) {
         Row(
@@ -193,7 +181,7 @@ private fun StatPill(
                 text = "$countText $label",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium,
-                color = M3TextPrimary,
+                color = extendedColors.textPrimary,
                 fontSize = 11.sp
             )
         }
