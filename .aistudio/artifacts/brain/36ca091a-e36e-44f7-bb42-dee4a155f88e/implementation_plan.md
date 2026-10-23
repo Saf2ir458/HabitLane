@@ -1,109 +1,48 @@
-# HabitLane Retention & Momentum Upgrade
+# HabitLane Next-Gen Productivity & Retention Upgrade Plan
 
-Transform HabitLane from a static checklist into a long-term daily companion that beats the "1-week Todoist/TickTick boredom cliff" through an architectural **XP & Leveling Engine**, **3-Day Streak Shields**, **Morning Top-3 & Evening Shutdown Rituals**, an **Interactive Live Routine Player**, and a dedicated **Insights & Milestones Tab**.
+## 1. Brain-Dump Inbox & Inline Expandable Subtasks (Structured & Sunsama Inspired)
+- **Unscheduled Brain-Dump Inbox**:
+  - Support tasks with no assigned time (`isInbox = true` or nullable `startTime`) so users can capture thoughts and to-dos in 2 seconds without friction.
+  - Add a clean, collapsible **"Inbox"** pill/drawer right above the Home timeline showing the count of unscheduled tasks, with a 1-tap **"Schedule to Today"** time-picker button to move an inbox item onto the daily timeline.
+- **Inline Expandable Subtasks Checklist**:
+  - Extend `TaskEntity` to store a list of structured `SubtaskItem(id, title, isCompleted)` items and add a subtask editor inside the Add/Edit Task sheet.
+  - Render a compact subtask badge (e.g., `2/4 steps`) on timeline task cards that expands inline on tap to reveal interactive checkboxes—keeping the clean light-mode editorial aesthetic with warm orange (`#FF5500`) accents.
 
-## User Review & Critical Decisions
+## 2. Focus Soundscapes & Task-Linked Pomodoro (Tiimo & Endel Inspired)
+- **Built-in Offline Procedural Audio Engine**:
+  - Build a zero-dependency `FocusSoundEngine` using Android's `AudioTrack` API to synthesize smooth, real-time ambient audio offline: **Warm Brown Noise**, **Gentle Rain**, **Deep Focus Binaural Hum (40Hz Gamma)**, and **Soft Pink Noise**.
+  - Add a clean soundscape selector bar on the Focus screen with mute/volume toggle that automatically plays when the timer runs and pauses when the timer stops.
+- **Task-Linked Focus Sessions**:
+  - Add a **"Focusing on..."** selector pill above the Pomodoro ring allowing the user to pick any incomplete task or routine from today's schedule.
+  - Track focused minutes per task (`focusedMinutes` on `TaskEntity`) and allow marking the linked task complete right from the Focus completion modal.
 
-> [!IMPORTANT]
-> The following product decisions incorporate your preferences to maximize daily engagement and multi-month retention—even when a user misses 2–3 days.
+## 3. Medication Pill Inventory, Refill Alerts & 15m Snooze (Medisafe Inspired)
+- **Cabinet Inventory & Auto-Decrement**:
+  - Extend `CareProtocol` with optional inventory tracking: `remainingSupply` (e.g., `28` pills left) and `refillThreshold` (e.g., alert at `5` pills left).
+  - Automatically decrement `remainingSupply` by 1 each time a dose is marked **Taken** (and increment if undone).
+  - Display a subtle amber/orange **"Low Supply • 4 left"** refill badge on the Home Medication strip and inside the Care management sheet, plus a quick **"+ Restock"** button.
+- **Smart 15-Minute Snooze**:
+  - Add a **"Snooze 15m"** quick action alongside **"Take"** on due medication cards to reschedule an exact alarm 15 minutes forward for busy mornings.
 
-- **Confirmed Decision 1 — XP, Leveling Tiers & 3-Day Grace Shields**: Every completed action awards XP (Tasks: `+15–25 XP`, Habits: `+20 XP`, Routines: `+40 XP`, Focus Sprints: `+30 XP`, Daily Rituals: `+35 XP`). Users level up through architectural ranks (*Initiate → Builder → Architect → Vanguard → Luminary → Apex*) and automatically earn **Streak Shields** (up to 3 stored shields) that protect their streak and XP multiplier if they take 2–3 days off.
-- **Confirmed Decision 2 — Morning Top-3 & Evening Review Rituals**: A compact ritual banner on the Home screen adapts to the time of day—guiding users to lock in their **Top 3 Priorities** in the morning and complete a **60-Second Evening Shutdown** (mood/energy reflection + 1-tap rollover + bonus XP chest) at night.
-- **Confirmed Decision 3 — Interactive Step-by-Step Live Routine Player**: Routines upgrade from static lists to a guided **Live Player** with per-step circular countdown timers, tactile sound/haptic transitions, and a celebratory XP summary upon completion.
-- **Confirmed Decision 4 — Dedicated Insights Tab in Bottom Navigation**: A new **Insights** tab in the floating bottom bar houses the user's Level & XP progression, Daily Quests, Weekly/Monthly completion & focus charts, a 12-week Consistency Heatmap, and unlockable Milestone Badges.
+## 4. Curated 1-Tap Routine Templates Library (Routinery Inspired)
+- **Science-Backed Preset Library**:
+  - Add a **"Browse Templates"** button in the Routines & Add Menu that opens a curated gallery of ready-to-use routines with pre-configured timed steps, icons, and categories:
+    - *Morning Sunlight & Hydration* (Hydrate, Sunlight exposure, Plan Top-3, Stretch)
+    - *ADHD Deep Work Ignition* (Clear desk, Fill water, Open single tab, 25m Sprint)
+    - *Evening Digital Sunset* (Phone on charger, Dim lights, Prep tomorrow's clothes, Read 10 pages)
+    - *Post-Work Decompression* (Shutdown ritual, 10m walk, Tidy workspace)
+  - Tapping **"Add to My Routines"** lets the user pick their preferred start time and saves the full step-by-step routine into Room immediately.
 
----
+## 5. Multi-Month HabitKit-Style Heatmap Grids (HabitKit Inspired)
+- **Per-Habit & Medication Tile Grids**:
+  - Upgrade the **Insights** screen with dedicated **Habit Consistency Grids**—rendering a sleek multi-month tile matrix (12 weeks / 84 days of rounded micro-squares) for each active Routine, Daily Habit, and Medication protocol.
+  - Color-code tiles using crisp warm-orange intensity levels and show each item's current streak, completion rate, and total completions.
 
-## 1. Overview & Core Concept
-
-- **What It Does**: Combines Linear/Apple-grade minimalism with a deeply rewarding progression loop so checking off tasks feels tangibly different in Week 8 than it does on Day 1.
-- **Target Audience / Persona**: Users who have tried Todoist or TickTick for a week and quit because static task lists feel repetitive, unrewarding, or punishing after a 2–3 day break.
-- **Key Value**:
-  1. **Immediate Dopamine**: Instant XP gain animations, daily micro-quests, and level-up milestones make every task check-off satisfying.
-  2. **Zero-Guilt Comebacks**: Up to 3 banked **Streak Shields** absorb 2–3 missed days automatically, plus a *"Phoenix Comeback"* bonus when returning.
-  3. **Compounding Identity**: A dedicated **Insights** hub builds a visual record of consistency, focus hours, and unlocked badges that users never want to abandon.
-
----
-
-## 2. User Experience & Visual Design
-
-- **Key User Flows**:
-  1. **Home Momentum Header & Ritual Loop**:
-     - Alongside the greeting, a compact **Level & XP Pill** (`LVL 3 • 420 XP`) and **Streak Shield indicator** (`🔥 5d • 🛡️ 2`) show live progression.
-     - **Morning Mode**: Displays the **Morning Top-3 Kickoff** card allowing the user to star up to 3 tasks as today's non-negotiable Must-Wins (`+25 XP` for locking in the plan; `+50 XP` bonus when all 3 are completed).
-     - **Evening Mode**: Displays the **Evening Wind-Down Ritual** sheet where the user rates their day's flow (Calm, Productive, Stretched, Recharging), rolls over any remaining tasks in one tap, and claims their `+40 XP` Daily Wrap-Up reward.
-  2. **Interactive Live Routine Player**:
-     - Tapping **Start Live Routine** inside any routine opens an interactive guided player card at the top of the screen: large countdown timer for the active step, *Pause / +1m / Complete Step* controls, auto-advance to the next step with audio chime, and a `+40 XP` completion celebration.
-  3. **Dedicated Insights Tab**:
-     - **Rank & XP Progress Card**: Shows current rank title, animated XP bar to next level, Momentum Multiplier (`1.5x XP`), and active Streak Shields (`🛡️ 3/3 days protected`).
-     - **Daily Quests Strip**: 3 rotating daily objectives (e.g., *"Complete 2 Tasks"*, *"Finish 1 Routine"*, *"Lock In Morning Top-3"*) with instant XP claim states.
-     - **Weekly / Monthly Analytics**: Interactive toggle between `[7 DAYS]` and `[30 DAYS]` showing a sleek bar chart of daily XP & completions, focus minutes logged, and completion rate.
-     - **Consistency Heatmap**: A 12-week GitHub-inspired contribution grid rendered in emerald and indigo intensity levels, visually highlighting active days and shield-protected grace days.
-     - **Milestone Badges Vault**: 8 unlockable achievement badges (e.g., *First Flow*, *Top-3 Sniper*, *Routine Architect*, *Deep Focus*, *Shield Bearer*, *Phoenix Comeback*, *7-Day Vanguard*, *Centurion 1000 XP*) with progress indicators.
-
-- **Visual Identity & Theme**:
-  - **Aesthetic Direction**: Strict Monochromatic Luxury (Linear / Apple Fitness+ precision) — gamification is presented as sleek telemetry and architectural rank badges rather than cartoonish clutter.
-  - **Color Palette & Mood**:
-    - Dark Mode: `#090A0F` Obsidian canvas, `#12141A` tonal surfaces, `5%` white hairline borders.
-    - Light Mode: `#F8FAFC` Alabaster canvas, `#FFFFFF` pure white surfaces, `#E2E8F0` hairline dividers.
-    - Accents: Electric Royal Indigo (`#4F46E5`) for XP bars, level badges, and primary CTAs; Vivid Emerald (`#10B981`) for completed checkmarks and heatmap peaks; Amber Gold (`#F59E0B`) for Streak Flames and Milestone unlocks; Clean Cyan (`#38BDF8`) for Streak Shields.
-  - **Interactive Feedback & Motion**: Spring-animated XP progress bars, haptic + audio chime on step/quest completion, and smooth tab transitions.
-
----
-
-## 3. Key Product Decisions & Trade-Offs
-
-- **Decision 1: Streak Shields & Comeback Bonus vs. Strict Streak Reset**
-  - *Chosen Approach*: Users earn 1 Streak Shield every 150 XP (max 3 shields). If a user misses 1–3 days, shields automatically Freeze the streak instead of resetting it to 0, and returning after a gap grants a "+30 XP Comeback Boost".
-  - *Why*: Eliminates the #1 cause of week-2 churn in Todoist and TickTick, where a busy weekend ruins a streak and makes the user quit.
-  - *Alternatives Considered*: Strict daily streaks (too punishing) or removing streaks altogether (reduces daily urgency).
-
-- **Decision 2: Reactive Gamification Ledger in UserPreferences + Room**
-  - *Chosen Approach*: Store XP, level progress, shields, daily Top-3 task IDs, evening reflection logs, and unlocked badge states reactively through `UserPreferencesManager` combined with live Room DAO flows (`TaskDao`, `HabitLogDao`, `RoutineStepDao`, `FocusSessionDao`).
-  - *Why*: Instant zero-latency updates across Home, Routines, Focus, and Insights tabs while keeping full offline durability and compatibility with the "Reset & Wipe All Data" action.
-
----
-
-## 4. Technical Architecture & Data Strategy *(Technical Reference)*
-
-- **Architecture & Component Diagram**:
-
-```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                        HabitLane UI Layer (Compose)                        │
-├──────────────┬──────────────┬──────────────┬───────────────┬───────────────┤
-│  HomeScreen  │ TasksScreen  │RoutinesScreen│CalendarScreen │InsightsScreen │
-│  • XP Pill   │ • Priority   │ • Live Step  │ • Day/Week/Mo │ • Level & XP  │
-│  • Top-3 Card│   XP Badges  │   Player     │   Views       │ • Daily Quests│
-│  • Evening   │              │ • Step Timer │               │ • 7d/30d Chart│
-│    Ritual    │              │              │               │ • Heatmap     │
-│              │              │              │               │ • Badges Vault│
-└──────┬───────┴──────┬───────┴──────┬───────┴───────┬───────┴───────┬───────┘
-       │              │              │               │               │
-       ▼              ▼              ▼               ▼               ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                   ViewModels & Gamification Momentum Engine                │
-│  • Computes Level, XP, Multiplier, Daily Quests & Unlocked Badges          │
-│  • Manages 3-Day Streak Shields & Automatic Grace Day Protection           │
-│  • Orchestrates Morning Top-3 Selection & Evening Shutdown Ritual          │
-└────────────────────────────────────┬───────────────────────────────────────┘
-                                     │
-                                     ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│              Local Persistence Layer (Room + UserPreferences)              │
-│  • Room DAOs: Tasks, Habits, HabitLogs, Routines, RoutineSteps, Focus      │
-│  • UserPreferencesManager: XP, Shields, Top-3 IDs, Ritual & History Logs   │
-└────────────────────────────────────────────────────────────────────────────┘
-```
-
-- **Data Model & State**:
-  - **XP & Level State**: `totalXp`, `currentLevel`, `levelTitle`, `xpIntoCurrentLevel`, `xpNeededForNextLevel`, `streakDays`, `streakShields` (`0..3`), `activeMultiplier`.
-  - **Daily Ritual State**: `topThreeTaskIds` (up to 3 task IDs chosen for today), `morningPlanCompletedToday`, `eveningReviewCompletedToday`, `dailyMoodRating`.
-  - **Live Routine Player State**: `isLivePlayerActive`, `activeStepIndex`, `remainingStepSeconds`, `isStepTimerRunning`.
-  - **Insights & Analytics State**: `selectedAnalyticsRange` (`WEEK` vs `MONTH`), `dailyActivityPoints` (7-day and 30-day series), `heatmapDays` (84 days of intensity `0..4` + shield status), `dailyQuests`, and `milestones` (locked/unlocked status + progress fraction).
-
-- **Interactive Component & State Mapping**:
-  - Checking off any Task, Habit, or Routine Step triggers `awardXp(...)` in `UserPreferencesManager`, incrementing `totalXp`, recording today's activity in the daily history ledger, and re-evaluating unlocked badges and Streak Shields.
-  - Selecting tasks in the **Morning Top-3 Sheet** pins a `★ Top 3` badge onto those rows in `HomeScreen` and awards `+50 XP` automatically when the 3rd starred task is checked off.
-  - Completing the **Evening Review Sheet** saves the user's daily reflection, rolls over unfinished tasks to tomorrow in Room, and awards `+40 XP`.
-  - Starting the **Live Routine Player** in `RoutineDetailScreen` runs a coroutine countdown timer for the active `RoutineStep`, allowing 1-tap step completion that marks the `RoutineStep` complete in Room and advances to the next step.
+## 6. Glanceable Android Home Screen Widget
+- **Native AppWidgetProvider (`HabitLaneWidgetProvider`)**:
+  - Create a clean, light-themed Android Home Screen Widget (`res/xml/habit_lane_widget_info.xml` + RemoteViews layout) styled with HabitLane's signature warm cream card surface and `#FF5500` orange accents.
+  - Displays:
+    - Today's date, current streak, and daily completion percentage.
+    - **Up Next** timeline task or routine block with time range.
+    - **Due Medications** count and **Top-3 Focus** status, with direct tap-to-open into HabitLane.
+  - Automatically refreshes whenever tasks, routines, or medications are toggled in the app.
