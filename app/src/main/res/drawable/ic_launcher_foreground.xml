@@ -5,18 +5,29 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Subtle inner dark charcoal squircle badge for high contrast luxury emblem -->
+    <!-- Subtle Tactile Drop Shadow for the 3-Piece Geometric Mark -->
     <path
-        android:fillColor="#18181B"
-        android:pathData="M54,24 C72,24 84,36 84,54 C84,72 72,84 54,84 C36,84 24,72 24,54 C24,36 36,24 54,24 Z" />
+        android:fillColor="#268A2800"
+        android:pathData="M30.5,52.2 L38.6,41.7 L45.2,41.7 L30.5,62.0 Z" />
+    <path
+        android:fillColor="#268A2800"
+        android:pathData="M30.5,65.4 L50.8,36.7 L58.8,47.2 L54.5,53.0 L50.8,48.0 L30.5,76.0 Z" />
+    <path
+        android:fillColor="#268A2800"
+        android:pathData="M46.2,58.4 L50.5,52.7 L54.8,58.4 L77.5,30.4 L77.5,43.4 L54.8,69.7 Z" />
 
-    <!-- Bold geometric upward HabitLane ribbon + checkmark silhouette in crisp white -->
+    <!-- Piece 1: Top-Left Ascending Slash with Flat Horizontal Top & Vertical Left Edge -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,55 L42,49 L49,56 L67,38 L73,44 L49,68 Z" />
+        android:pathData="M30.5,51.0 L38.6,40.5 L45.2,40.5 L30.5,60.8 Z" />
 
-    <!-- Secondary parallel momentum lane bar in warm sunset orange -->
+    <!-- Piece 2: Middle Ascending Chevron Ribbon with Peak & Right Step -->
     <path
-        android:fillColor="#FF7A2F"
-        android:pathData="M38,42 L53,27 L58,32 L43,47 Z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M30.5,64.2 L50.8,35.5 L58.8,46.0 L54.5,51.8 L50.8,46.8 L30.5,74.8 Z" />
+
+    <!-- Piece 3: Right Bold Checkmark Sweeping to Sharp Top-Right Tip -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M46.2,57.2 L50.5,51.5 L54.8,57.2 L77.5,29.2 L77.5,42.2 L54.8,68.5 Z" />
 </vector>

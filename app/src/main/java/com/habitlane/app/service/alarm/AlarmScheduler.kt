@@ -25,36 +25,45 @@ class AlarmScheduler(private val context: Context) {
      * If the time for today has already elapsed, schedules for tomorrow.
      */
     fun scheduleCareProtocolAlarm(protocol: CareProtocol) {
-        val timeStr = protocol.timeOfDay ?: return
-        val targetLocalTime = parseTime(timeStr) ?: return
         if (alarmManager == null) return
-
+        val times = if (protocol.doseTimes.isNotEmpty()) {
+            protocol.doseTimes
+        } else {
+            listOfNotNull(protocol.timeOfDay)
+        }
         val now = LocalDateTime.now()
-        var targetDateTime = LocalDateTime.of(LocalDate.now(), targetLocalTime)
-        if (!targetDateTime.isAfter(now)) {
-            // Already passed today, schedule for next day
-            targetDateTime = targetDateTime.plusDays(1)
+        times.forEachIndexed { index, timeStr ->
+            val targetLocalTime = parseTime(timeStr) ?: return@forEachIndexed
+            var targetDateTime = LocalDateTime.of(LocalDate.now(), targetLocalTime)
+            if (!targetDateTime.isAfter(now)) {
+                targetDateTime = targetDateTime.plusDays(1)
+            }
+
+            val triggerMillis = targetDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val requestCode = ((protocol.id * 10L + index) and 0x7FFFFFFFL).toInt()
+            val summaryInstructions = listOfNotNull(
+                protocol.dosage?.takeIf { it.isNotBlank() },
+                protocol.guidance.takeIf { it.isNotBlank() }
+            ).joinToString(" • ").ifBlank { protocol.dosageOrInstructions }
+
+            val intent = Intent(context, CareAlarmReceiver::class.java).apply {
+                action = CareAlarmReceiver.ACTION_CARE_ALARM
+                putExtra(CareAlarmReceiver.EXTRA_PROTOCOL_ID, protocol.id)
+                putExtra(CareAlarmReceiver.EXTRA_PROTOCOL_TITLE, protocol.title)
+                putExtra(CareAlarmReceiver.EXTRA_INSTRUCTIONS, summaryInstructions)
+                putExtra(CareAlarmReceiver.EXTRA_TIME_OF_DAY, timeStr)
+                putExtra(CareAlarmReceiver.EXTRA_NOTIFICATION_ID, requestCode)
+            }
+
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            setExactAlarm(triggerMillis, pendingIntent)
         }
-
-        val triggerMillis = targetDateTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-
-        val intent = Intent(context, CareAlarmReceiver::class.java).apply {
-            action = CareAlarmReceiver.ACTION_CARE_ALARM
-            putExtra(CareAlarmReceiver.EXTRA_PROTOCOL_ID, protocol.id)
-            putExtra(CareAlarmReceiver.EXTRA_PROTOCOL_TITLE, protocol.title)
-            putExtra(CareAlarmReceiver.EXTRA_INSTRUCTIONS, protocol.dosageOrInstructions)
-            putExtra(CareAlarmReceiver.EXTRA_TIME_OF_DAY, protocol.timeOfDay)
-            putExtra(CareAlarmReceiver.EXTRA_NOTIFICATION_ID, (protocol.id and 0x7FFFFFFF).toInt())
-        }
-
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            protocol.id.toInt(),
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        setExactAlarm(triggerMillis, pendingIntent)
     }
 
     /**

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Card
@@ -45,6 +46,7 @@ import com.habitlane.app.ui.theme.CleanCyan
 import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.VividEmerald
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +54,8 @@ fun QuickAddMenuSheet(
     onDismiss: () -> Unit,
     onSelectTask: () -> Unit,
     onSelectTimeBlock: () -> Unit,
-    onSelectRoutine: () -> Unit
+    onSelectRoutine: () -> Unit,
+    onSelectMedication: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extendedColors = HabitLaneTheme.extendedColors
@@ -131,6 +134,20 @@ fun QuickAddMenuSheet(
                     onSelectRoutine()
                 }
             )
+
+            // Option 4: Medication or Supplement
+            if (onSelectMedication != null) {
+                QuickAddOptionCard(
+                    title = "Medication or Supplement",
+                    subtitle = "Dosage, meal guidance (e.g. After breakfast) & exact dose alarms",
+                    icon = Icons.Default.Medication,
+                    accentColor = WarmSunsetOrange,
+                    onClick = {
+                        onDismiss()
+                        onSelectMedication()
+                    }
+                )
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
         }

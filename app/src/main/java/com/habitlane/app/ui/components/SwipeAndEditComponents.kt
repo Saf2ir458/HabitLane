@@ -92,26 +92,33 @@ fun SwipeToDeleteRow(
         }
     )
 
+    val isSwiping by remember(dismissState) {
+        androidx.compose.runtime.derivedStateOf {
+            dismissState.targetValue == SwipeToDismissBoxValue.EndToStart ||
+                dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+        }
+    }
+
     SwipeToDismissBox(
         state = dismissState,
         modifier = modifier.fillMaxWidth(),
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
         backgroundContent = {
-            val isSwiping = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart ||
-                dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
-            val bgColor by animateColorAsState(
-                targetValue = if (isSwiping) SoftCrimson else extendedColors.canvas,
-                label = "swipeDeleteBg"
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(bgColor)
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                if (isSwiping) {
+            if (isSwiping) {
+                val bgColor by animateColorAsState(
+                    targetValue = SoftCrimson,
+                    label = "swipeDeleteBg"
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 20.dp, vertical = 5.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(bgColor)
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
                     Icon(
                         imageVector = Icons.Default.DeleteOutline,
                         contentDescription = "Delete Item",
@@ -119,6 +126,8 @@ fun SwipeToDeleteRow(
                         modifier = Modifier.size(20.dp)
                     )
                 }
+            } else {
+                Spacer(modifier = Modifier.fillMaxSize())
             }
         },
         content = {

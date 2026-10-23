@@ -1,12 +1,10 @@
 package com.habitlane.app.ui.navigation
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -73,18 +71,22 @@ fun HabitLaneApp() {
     val currentDestination = navBackStackEntry?.destination
     val extendedColors = HabitLaneTheme.extendedColors
 
-    val isTopLevel = TOP_LEVEL_DESTINATIONS.any { destination ->
-        currentDestination?.hierarchy?.any {
-            it.route?.contains(destination::class.simpleName ?: "") == true
-        } == true
+    val selectedDestination = remember(currentDestination) {
+        TOP_LEVEL_DESTINATIONS.firstOrNull { destination ->
+            currentDestination?.hierarchy?.any {
+                it.route?.contains(destination::class.simpleName ?: "") == true
+            } == true
+        }
     }
+    val isTopLevel = selectedDestination != null
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = extendedColors.canvas,
         bottomBar = {
             if (isTopLevel) {
-                // Reference Image 1 Floating Deep Charcoal Capsule with Warm Sunset Orange Active Circle/Pill
+                // Floating Deep Charcoal Capsule with Warm Sunset Orange Active Circle/Pill
+                // Zero layout-thrashing animations on tab switch for instant 120fps responsiveness
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -94,7 +96,7 @@ fun HabitLaneApp() {
                     Surface(
                         shape = CircleShape,
                         color = DeepInk,
-                        shadowElevation = 12.dp,
+                        shadowElevation = 10.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -105,18 +107,16 @@ fun HabitLaneApp() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TOP_LEVEL_DESTINATIONS.forEach { destination ->
-                                val isSelected = currentDestination?.hierarchy?.any {
-                                    it.route?.contains(destination::class.simpleName ?: "") == true
-                                } == true
+                                val isSelected = selectedDestination == destination
 
                                 val activeBgColor by animateColorAsState(
                                     targetValue = if (isSelected) WarmSunsetOrange else Color(0xFF27272A),
-                                    animationSpec = tween(durationMillis = 200),
+                                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
                                     label = "tabBg"
                                 )
                                 val contentTint by animateColorAsState(
                                     targetValue = if (isSelected) Color.White else Color(0xFFA1A1AA),
-                                    animationSpec = tween(durationMillis = 200),
+                                    animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing),
                                     label = "tabTint"
                                 )
 
@@ -128,16 +128,18 @@ fun HabitLaneApp() {
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = ripple(bounded = true, color = WarmSunsetOrange)
                                         ) {
-                                            navController.navigate(destination) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
+                                            if (!isSelected) {
+                                                navController.navigate(destination) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = true
                                                 }
-                                                launchSingleTop = true
-                                                restoreState = true
                                             }
                                         }
                                         .padding(
-                                            horizontal = if (isSelected) 13.dp else 10.dp,
+                                            horizontal = if (isSelected) 13.dp else 11.dp,
                                             vertical = 9.dp
                                         ),
                                     contentAlignment = Alignment.Center
@@ -152,11 +154,7 @@ fun HabitLaneApp() {
                                             tint = contentTint,
                                             modifier = Modifier.size(18.dp)
                                         )
-                                        AnimatedVisibility(
-                                            visible = isSelected,
-                                            enter = fadeIn() + expandHorizontally(),
-                                            exit = fadeOut() + shrinkHorizontally()
-                                        ) {
+                                        if (isSelected) {
                                             Text(
                                                 text = destination.title,
                                                 style = MaterialTheme.typography.labelSmall,
@@ -182,28 +180,16 @@ fun HabitLaneApp() {
                 .fillMaxSize()
                 .padding(innerPadding),
             enterTransition = {
-                fadeIn(animationSpec = tween(280)) + slideInHorizontally(
-                    initialOffsetX = { fullWidth -> fullWidth / 8 },
-                    animationSpec = tween(280)
-                )
+                fadeIn(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing))
             },
             exitTransition = {
-                fadeOut(animationSpec = tween(220)) + slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> -fullWidth / 8 },
-                    animationSpec = tween(220)
-                )
+                fadeOut(animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing))
             },
             popEnterTransition = {
-                fadeIn(animationSpec = tween(280)) + slideInHorizontally(
-                    initialOffsetX = { fullWidth -> -fullWidth / 8 },
-                    animationSpec = tween(280)
-                )
+                fadeIn(animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing))
             },
             popExitTransition = {
-                fadeOut(animationSpec = tween(220)) + slideOutHorizontally(
-                    targetOffsetX = { fullWidth -> fullWidth / 8 },
-                    animationSpec = tween(220)
-                )
+                fadeOut(animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing))
             }
         ) {
             composable<TopLevelDestination.Home> {
@@ -259,7 +245,20 @@ fun HabitLaneApp() {
                 InsightsScreen()
             }
 
-            composable<RoutineDetailDestination> { backStackEntry ->
+            composable<RoutineDetailDestination>(
+                enterTransition = {
+                    fadeIn(tween(200)) + slideInHorizontally(
+                        initialOffsetX = { it / 6 },
+                        animationSpec = tween(200, easing = FastOutSlowInEasing)
+                    )
+                },
+                popExitTransition = {
+                    fadeOut(tween(160)) + slideOutHorizontally(
+                        targetOffsetX = { it / 6 },
+                        animationSpec = tween(160, easing = FastOutSlowInEasing)
+                    )
+                }
+            ) { backStackEntry ->
                 val detailRoute = backStackEntry.toRoute<RoutineDetailDestination>()
                 RoutineDetailScreen(
                     routineId = detailRoute.routineId,

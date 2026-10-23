@@ -10,10 +10,12 @@ import com.habitlane.app.data.local.entity.TaskSet
 import com.habitlane.app.data.repository.TaskRepositoryImpl
 import com.habitlane.app.data.repository.TimeBlockRepositoryImpl
 import com.habitlane.app.domain.usecase.ScheduleDayUseCase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -97,7 +99,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                 isScheduling = scheduling,
                 scheduleSuccessMessage = message
             )
-        }.stateIn(
+        }.flowOn(Dispatchers.Default).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = TasksUiState()

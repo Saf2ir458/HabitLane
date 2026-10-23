@@ -10,12 +10,12 @@ import com.habitlane.app.data.local.entity.TimeBlock
 import com.habitlane.app.data.repository.TaskRepositoryImpl
 import com.habitlane.app.data.repository.TimeBlockRepositoryImpl
 import com.habitlane.app.service.calendar.CalendarSyncManager
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -50,7 +50,7 @@ sealed interface AgendaItem {
         override val title: String = task.title
         override val timestamp: Long = task.scheduledTime ?: 0L
         override val durationText: String = "${task.durationMinutes}m"
-        override val colorHex: String = "#4F46E5"
+        override val colorHex: String = "#FF6B2B"
     }
 }
 
@@ -65,7 +65,6 @@ data class CalendarUiState(
     val syncStatus: String? = null
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = HabitLaneDatabase.getDatabase(application)
@@ -78,62 +77,67 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
     private val isSyncingFlow = MutableStateFlow(false)
     private val syncStatusFlow = MutableStateFlow<String?>(null)
 
-    val uiState: StateFlow<CalendarUiState> = combine(
+    private val controlsFlow = combine(
         viewModeFlow,
         selectedDateFlow,
         isSyncingFlow,
         syncStatusFlow
     ) { mode, date, syncing, status ->
         Quadruple(mode, date, syncing, status)
-    }.flatMapLatest { (mode, date, syncing, status) ->
+    }
+
+    val uiState: StateFlow<CalendarUiState> = combine(
+        controlsFlow,
+        db.timeBlockDao().getAllTimeBlocksFlow(),
+        taskRepository.getAllTasksFlow()
+    ) { (mode, date, syncing, status), allBlocks, allTasks ->
         val zoneId = ZoneId.systemDefault()
         val startOfDay = LocalDateTime.of(date, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
         val endOfDay = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
 
-        combine(
-            db.timeBlockDao().getAllTimeBlocksFlow(),
-            taskRepository.getAllTasksFlow()
-        ) { allBlocks, allTasks ->
-            val datesSet = mutableSetOf<LocalDate>()
-            allBlocks.forEach { block ->
-                val blockDate = Instant.ofEpochMilli(block.startTimestamp).atZone(zoneId).toLocalDate()
-                datesSet.add(blockDate)
-            }
-            allTasks.forEach { task ->
-                task.scheduledTime?.let { ts ->
-                    val taskDate = Instant.ofEpochMilli(ts).atZone(zoneId).toLocalDate()
-                    datesSet.add(taskDate)
-                }
-            }
-
-            val dayBlocks = allBlocks.filter { block ->
-                block.startTimestamp <= endOfDay && block.endTimestamp >= startOfDay
-            }
-
-            val (pinnedBlocks, normalBlocks) = dayBlocks.partition { block ->
-                val durationMinutes = (block.endTimestamp - block.startTimestamp) / 60_000L
-                val hasTbd = block.title.contains("Time TBD", ignoreCase = true) || block.title.contains("TBD", ignoreCase = true)
-                val hasAllDay = block.title.contains("All-Day", ignoreCase = true) || block.title.contains("All Day", ignoreCase = true)
-                durationMinutes >= 240L || hasTbd || hasAllDay
-            }
-
-            val items = mutableListOf<AgendaItem>()
-            normalBlocks.forEach { items.add(AgendaItem.BlockItem(it)) }
-            allTasks.filter { it.scheduledTime != null && it.scheduledTime in startOfDay..endOfDay }
-                .forEach { items.add(AgendaItem.TaskScheduleItem(it)) }
-
-            val sorted = items.sortedBy { it.timestamp }
-            CalendarUiState(
-                viewMode = mode,
-                selectedDate = date,
-                agendaItems = sorted,
-                pinnedAllDayBlocks = pinnedBlocks,
-                datesWithEvents = datesSet,
-                isSyncing = syncing,
-                syncStatus = status
-            )
+        val datesSet = HashSet<LocalDate>(allBlocks.size + allTasks.size)
+        allBlocks.forEach { block ->
+            val blockDate = Instant.ofEpochMilli(block.startTimestamp).atZone(zoneId).toLocalDate()
+            datesSet.add(blockDate)
         }
-    }.stateIn(
+        allTasks.forEach { task ->
+            task.scheduledTime?.let { ts ->
+                val taskDate = Instant.ofEpochMilli(ts).atZone(zoneId).toLocalDate()
+                datesSet.add(taskDate)
+            }
+        }
+
+        val dayBlocks = allBlocks.filter { block ->
+            block.startTimestamp <= endOfDay && block.endTimestamp >= startOfDay
+        }
+
+        val (pinnedBlocks, normalBlocks) = dayBlocks.partition { block ->
+            val durationMinutes = (block.endTimestamp - block.startTimestamp) / 60_000L
+            val hasTbd = block.title.contains("Time TBD", ignoreCase = true) || block.title.contains("TBD", ignoreCase = true)
+            val hasAllDay = block.title.contains("All-Day", ignoreCase = true) || block.title.contains("All Day", ignoreCase = true)
+            durationMinutes >= 240L || hasTbd || hasAllDay
+        }
+
+        val items = ArrayList<AgendaItem>(normalBlocks.size + 8)
+        normalBlocks.forEach { items.add(AgendaItem.BlockItem(it)) }
+        allTasks.forEach { task ->
+            val ts = task.scheduledTime
+            if (ts != null && ts in startOfDay..endOfDay) {
+                items.add(AgendaItem.TaskScheduleItem(task))
+            }
+        }
+
+        items.sortBy { it.timestamp }
+        CalendarUiState(
+            viewMode = mode,
+            selectedDate = date,
+            agendaItems = items,
+            pinnedAllDayBlocks = pinnedBlocks,
+            datesWithEvents = datesSet,
+            isSyncing = syncing,
+            syncStatus = status
+        )
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = CalendarUiState()

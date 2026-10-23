@@ -10,6 +10,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.habitlane.app.data.local.HabitLaneDatabase
+import com.habitlane.app.data.local.UserPreferencesManager
 import com.habitlane.app.data.local.entity.FocusSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -26,15 +27,18 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-enum class FocusMode(val title: String, val totalSeconds: Int) {
-    FOCUS("Focus Sprint", 25 * 60),
-    SHORT_BREAK("Short Break", 5 * 60),
-    LONG_BREAK("Long Break", 15 * 60)
+enum class FocusMode(val title: String) {
+    FOCUS("Focus Sprint"),
+    SHORT_BREAK("Short Break"),
+    LONG_BREAK("Long Break")
 }
 
 @Immutable
 data class FocusUiState(
     val currentMode: FocusMode = FocusMode.FOCUS,
+    val focusDurationMinutes: Int = 25,
+    val shortBreakDurationMinutes: Int = 5,
+    val longBreakDurationMinutes: Int = 15,
     val remainingSeconds: Int = 25 * 60,
     val isRunning: Boolean = false,
     val completedSessionsToday: Int = 0,
@@ -42,9 +46,18 @@ data class FocusUiState(
     val targetSessions: Int = 4,
     val dayStreak: Int = 0
 ) {
+    fun durationSecondsForMode(mode: FocusMode): Int = when (mode) {
+        FocusMode.FOCUS -> focusDurationMinutes * 60
+        FocusMode.SHORT_BREAK -> shortBreakDurationMinutes * 60
+        FocusMode.LONG_BREAK -> longBreakDurationMinutes * 60
+    }
+
+    val currentModeTotalSeconds: Int
+        get() = durationSecondsForMode(currentMode)
+
     val progress: Float
-        get() = if (currentMode.totalSeconds > 0) {
-            1f - (remainingSeconds.toFloat() / currentMode.totalSeconds.toFloat())
+        get() = if (currentModeTotalSeconds > 0) {
+            (1f - (remainingSeconds.toFloat() / currentModeTotalSeconds.toFloat())).coerceIn(0f, 1f)
         } else 0f
 
     val formattedTime: String
@@ -59,8 +72,16 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = HabitLaneDatabase.getDatabase(application)
     private val focusSessionDao = db.focusSessionDao()
+    private val userPrefs = UserPreferencesManager.getInstance(application)
 
-    private val _uiState = MutableStateFlow(FocusUiState())
+    private val _uiState = MutableStateFlow(
+        FocusUiState(
+            focusDurationMinutes = userPrefs.focusDurationMinutes.value,
+            shortBreakDurationMinutes = userPrefs.shortBreakDurationMinutes.value,
+            longBreakDurationMinutes = userPrefs.longBreakDurationMinutes.value,
+            remainingSeconds = userPrefs.focusDurationMinutes.value * 60
+        )
+    )
     val uiState: StateFlow<FocusUiState> = _uiState.asStateFlow()
 
     private var timerJob: Job? = null
@@ -104,9 +125,30 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 currentMode = mode,
-                remainingSeconds = mode.totalSeconds,
+                remainingSeconds = it.durationSecondsForMode(mode),
                 isRunning = false
             )
+        }
+    }
+
+    fun updateTimerDurations(
+        focusMinutes: Int,
+        shortBreakMinutes: Int,
+        longBreakMinutes: Int
+    ) {
+        val f = focusMinutes.coerceIn(1, 240)
+        val sb = shortBreakMinutes.coerceIn(1, 60)
+        val lb = longBreakMinutes.coerceIn(1, 90)
+        userPrefs.setFocusTimerDurations(f, sb, lb)
+        pause()
+        _uiState.update { current ->
+            val updated = current.copy(
+                focusDurationMinutes = f,
+                shortBreakDurationMinutes = sb,
+                longBreakDurationMinutes = lb,
+                isRunning = false
+            )
+            updated.copy(remainingSeconds = updated.durationSecondsForMode(updated.currentMode))
         }
     }
 
@@ -147,7 +189,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         pause()
         _uiState.update {
             it.copy(
-                remainingSeconds = it.currentMode.totalSeconds,
+                remainingSeconds = it.currentModeTotalSeconds,
                 isRunning = false
             )
         }
@@ -172,10 +214,11 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             com.habitlane.app.ui.util.SoundManager.getInstance(getApplication()).playTimerBell()
         } catch (_: Exception) {}
 
-        val wasFocusMode = _uiState.value.currentMode == FocusMode.FOCUS
+        val currentSnapshot = _uiState.value
+        val wasFocusMode = currentSnapshot.currentMode == FocusMode.FOCUS
         if (wasFocusMode) {
-            val durationMins = FocusMode.FOCUS.totalSeconds / 60
-            com.habitlane.app.data.local.UserPreferencesManager.getInstance(getApplication()).awardXp(30)
+            val durationMins = currentSnapshot.focusDurationMinutes
+            userPrefs.awardXp(30)
             viewModelScope.launch(Dispatchers.IO) {
                 focusSessionDao.insertSession(
                     FocusSession(
@@ -192,13 +235,13 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
                 val nextMode = if (newSessions % current.targetSessions == 0) FocusMode.LONG_BREAK else FocusMode.SHORT_BREAK
                 current.copy(
                     currentMode = nextMode,
-                    remainingSeconds = nextMode.totalSeconds,
+                    remainingSeconds = current.durationSecondsForMode(nextMode),
                     isRunning = false
                 )
             } else {
                 current.copy(
                     currentMode = FocusMode.FOCUS,
-                    remainingSeconds = FocusMode.FOCUS.totalSeconds,
+                    remainingSeconds = current.durationSecondsForMode(FocusMode.FOCUS),
                     isRunning = false
                 )
             }

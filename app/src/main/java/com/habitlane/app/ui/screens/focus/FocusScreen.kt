@@ -11,18 +11,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Coffee
@@ -31,19 +35,30 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,7 +69,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,6 +86,7 @@ import com.habitlane.app.ui.theme.SoftMintText
 import com.habitlane.app.ui.theme.SoftPeachAccent
 import com.habitlane.app.ui.theme.TextMutedSlate
 import com.habitlane.app.ui.theme.VividEmerald
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 
 @Composable
 fun FocusScreen(
@@ -76,8 +94,8 @@ fun FocusScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val extendedColors = HabitLaneTheme.extendedColors
+    var showTimerSettingsSheet by remember { mutableStateOf(false) }
 
-    // Reference Photo 4 uses warm glowing coral/orange for Focus mode
     val activeAccentColor = when (uiState.currentMode) {
         FocusMode.FOCUS -> SoftPeachAccent
         FocusMode.SHORT_BREAK -> VividEmerald
@@ -102,21 +120,58 @@ fun FocusScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // Editorial Header + Centered Mode Title (Reference Photo 4 style)
+            // Editorial Header + Settings Gear Icon + Centered Mode Title
             item {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.Start
                 ) {
-                    Text(
-                        text = "Focus",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 30.sp,
-                            letterSpacing = (-0.8).sp
-                        ),
-                        color = extendedColors.textPrimary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Focus",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 30.sp,
+                                letterSpacing = (-0.8).sp
+                            ),
+                            color = extendedColors.textPrimary
+                        )
+
+                        Surface(
+                            shape = CircleShape,
+                            color = extendedColors.surface,
+                            border = BorderStroke(0.8.dp, extendedColors.divider),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { showTimerSettingsSheet = true }
+                                .testTag("timer_settings_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Timer Settings",
+                                    tint = WarmSunsetOrange,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "${uiState.focusDurationMinutes}/${uiState.shortBreakDurationMinutes}/${uiState.longBreakDurationMinutes}m",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = extendedColors.textPrimary,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -144,7 +199,7 @@ fun FocusScreen(
                 }
             }
 
-            // Pure White 28dp Rounded Timer Card with Glowing Ring & Transport Buttons (Photo 4)
+            // Pure White 30dp Rounded Timer Card with Glowing Ring & Transport Buttons
             item {
                 Surface(
                     shape = RoundedCornerShape(30.dp),
@@ -162,7 +217,10 @@ fun FocusScreen(
                         Box(
                             modifier = Modifier
                                 .size(240.dp)
-                                .padding(8.dp),
+                                .clip(CircleShape)
+                                .clickable { showTimerSettingsSheet = true }
+                                .padding(8.dp)
+                                .testTag("timer_ring_clickable"),
                             contentAlignment = Alignment.Center
                         ) {
                             val animatedProgress by animateFloatAsState(
@@ -179,7 +237,6 @@ fun FocusScreen(
                                 val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
                                 val arcSize = Size(diameter, diameter)
 
-                                // Subtle warm inner glow
                                 drawCircle(
                                     brush = Brush.radialGradient(
                                         colors = listOf(
@@ -235,12 +292,25 @@ fun FocusScreen(
 
                                 Spacer(modifier = Modifier.height(4.dp))
 
-                                Text(
-                                    text = if (uiState.isRunning) "In Focus Flow" else "Ready to Start",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextMutedSlate
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = if (uiState.isRunning) "In Focus Flow" else "Tap to Adjust Duration",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = TextMutedSlate
+                                    )
+                                    if (!uiState.isRunning) {
+                                        Icon(
+                                            imageVector = Icons.Default.Tune,
+                                            contentDescription = null,
+                                            tint = WarmSunsetOrange,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
 
@@ -310,7 +380,7 @@ fun FocusScreen(
                 }
             }
 
-            // Reference Photo 4 Mode Icon Strip Card
+            // Mode Icon Strip Card reflecting custom durations
             item {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -326,9 +396,9 @@ fun FocusScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val modes = listOf(
-                            Triple(FocusMode.FOCUS, "25m Sprint", Icons.Default.Bolt),
-                            Triple(FocusMode.SHORT_BREAK, "5m Break", Icons.Default.Coffee),
-                            Triple(FocusMode.LONG_BREAK, "15m Rest", Icons.Default.SelfImprovement)
+                            Triple(FocusMode.FOCUS, "${uiState.focusDurationMinutes}m Sprint", Icons.Default.Bolt),
+                            Triple(FocusMode.SHORT_BREAK, "${uiState.shortBreakDurationMinutes}m Break", Icons.Default.Coffee),
+                            Triple(FocusMode.LONG_BREAK, "${uiState.longBreakDurationMinutes}m Rest", Icons.Default.SelfImprovement)
                         )
                         modes.forEach { (mode, label, icon) ->
                             val isSelected = uiState.currentMode == mode
@@ -460,6 +530,252 @@ fun FocusScreen(
                     }
                 }
             }
+        }
+
+        if (showTimerSettingsSheet) {
+            TimerSettingsSheet(
+                initialFocusMinutes = uiState.focusDurationMinutes,
+                initialShortBreakMinutes = uiState.shortBreakDurationMinutes,
+                initialLongBreakMinutes = uiState.longBreakDurationMinutes,
+                onDismiss = { showTimerSettingsSheet = false },
+                onSave = { focusMins, shortMins, longMins ->
+                    viewModel.updateTimerDurations(focusMins, shortMins, longMins)
+                    showTimerSettingsSheet = false
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun TimerSettingsSheet(
+    initialFocusMinutes: Int,
+    initialShortBreakMinutes: Int,
+    initialLongBreakMinutes: Int,
+    onDismiss: () -> Unit,
+    onSave: (focusMinutes: Int, shortBreakMinutes: Int, longBreakMinutes: Int) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extendedColors = HabitLaneTheme.extendedColors
+
+    var selectedFocus by remember { mutableIntStateOf(initialFocusMinutes) }
+    var customFocusText by remember { mutableStateOf(initialFocusMinutes.toString()) }
+    var selectedShortBreak by remember { mutableIntStateOf(initialShortBreakMinutes) }
+    var selectedLongBreak by remember { mutableIntStateOf(initialLongBreakMinutes) }
+
+    val focusPresets = listOf(15, 25, 45, 50, 60, 90)
+    val shortBreakPresets = listOf(3, 5, 10)
+    val longBreakPresets = listOf(15, 20, 30)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = extendedColors.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Timer Settings",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 20.sp
+                    ),
+                    color = extendedColors.textPrimary
+                )
+                Text(
+                    text = "Customize your Pomodoro sprint & recovery intervals",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMutedSlate
+                )
+            }
+
+            // 1. Focus Duration Presets: [15m] [25m] [45m] [50m] [60m] [90m] + Custom Minute Input
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Focus Duration",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = extendedColors.textPrimary
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    focusPresets.forEach { mins ->
+                        val isSelected = selectedFocus == mins
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (isSelected) WarmSunsetOrange else extendedColors.divider
+                            ),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    selectedFocus = mins
+                                    customFocusText = mins.toString()
+                                }
+                        ) {
+                            Text(
+                                text = "${mins}m",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSelected) Color.White else extendedColors.textPrimary,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = customFocusText,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(3)
+                        customFocusText = digits
+                        digits.toIntOrNull()?.let { parsed ->
+                            if (parsed in 1..240) {
+                                selectedFocus = parsed
+                            }
+                        }
+                    },
+                    label = { Text("Custom Focus Minutes (1–240m)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = WarmSunsetOrange,
+                        unfocusedBorderColor = extendedColors.divider,
+                        focusedLabelColor = WarmSunsetOrange
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("custom_focus_minutes_input")
+                )
+            }
+
+            // 2. Short Break Duration: [3m] [5m] [10m]
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Short Break Duration",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = extendedColors.textPrimary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    shortBreakPresets.forEach { mins ->
+                        val isSelected = selectedShortBreak == mins
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) VividEmerald else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (isSelected) VividEmerald else extendedColors.divider
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .clickable { selectedShortBreak = mins }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = 9.dp)
+                            ) {
+                                Text(
+                                    text = "${mins}m",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else extendedColors.textPrimary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Long Break Duration: [15m] [20m] [30m]
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Long Break Duration",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = extendedColors.textPrimary
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    longBreakPresets.forEach { mins ->
+                        val isSelected = selectedLongBreak == mins
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (isSelected) ElectricIndigo else extendedColors.divider
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(CircleShape)
+                                .clickable { selectedLongBreak = mins }
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(vertical = 9.dp)
+                            ) {
+                                Text(
+                                    text = "${mins}m",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else extendedColors.textPrimary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = {
+                    val finalFocus = customFocusText.toIntOrNull()?.coerceIn(1, 240) ?: selectedFocus
+                    onSave(finalFocus, selectedShortBreak, selectedLongBreak)
+                },
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = WarmSunsetOrange,
+                    contentColor = Color.White
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("save_timer_settings_button")
+            ) {
+                Text(
+                    text = "Save Timer Intervals",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }

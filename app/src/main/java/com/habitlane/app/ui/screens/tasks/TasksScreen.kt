@@ -417,23 +417,26 @@ fun RoutineFlowTaskCard(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
-    val zoneId = ZoneId.systemDefault()
-    val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
-
-    val scheduledString = task.scheduledTime?.let {
-        val scheduledDate = Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate()
-        val today = LocalDate.now()
-        val datePrefix = when {
-            scheduledDate == today -> "Today"
-            scheduledDate == today.minusDays(1) -> "Yesterday"
-            else -> scheduledDate.format(DateTimeFormatter.ofPattern("MMM d"))
-        }
-        "$datePrefix • ${Instant.ofEpochMilli(it).atZone(zoneId).format(timeFormatter)}"
-    } ?: task.notes?.takeIf { it.isNotBlank() } ?: "Unscheduled"
+    val scheduledString = remember(task.scheduledTime, task.notes) {
+        val zoneId = ZoneId.systemDefault()
+        val timeFormatter = DateTimeFormatter.ofPattern("hh:mm a")
+        val dateFormatter = DateTimeFormatter.ofPattern("MMM d")
+        task.scheduledTime?.let {
+            val zdt = Instant.ofEpochMilli(it).atZone(zoneId)
+            val scheduledDate = zdt.toLocalDate()
+            val today = LocalDate.now()
+            val datePrefix = when (scheduledDate) {
+                today -> "Today"
+                today.minusDays(1) -> "Yesterday"
+                else -> scheduledDate.format(dateFormatter)
+            }
+            "$datePrefix • ${zdt.format(timeFormatter)}"
+        } ?: task.notes?.takeIf { it.isNotBlank() } ?: "Unscheduled"
+    }
 
     val rowAlpha by animateFloatAsState(
         targetValue = if (task.isCompleted) 0.58f else 1f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "taskCardAlpha"
     )
 

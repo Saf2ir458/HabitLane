@@ -11,8 +11,10 @@ import com.habitlane.app.data.local.HabitLaneDatabase
 import com.habitlane.app.data.local.MomentumState
 import com.habitlane.app.data.local.UserPreferencesManager
 import com.habitlane.app.data.local.entity.CareProtocol
+import com.habitlane.app.data.local.entity.FrequencyType
 import com.habitlane.app.data.local.entity.Habit
 import com.habitlane.app.data.local.entity.HabitLog
+import com.habitlane.app.data.local.entity.ProtocolType
 import com.habitlane.app.data.local.entity.Routine
 import com.habitlane.app.data.local.entity.RoutineStep
 import com.habitlane.app.data.local.entity.TaskItem
@@ -26,10 +28,12 @@ import com.habitlane.app.service.calendar.CalendarSyncManager
 import com.habitlane.app.ui.components.RoutineItemData
 import com.habitlane.app.ui.components.TimelineEntry
 import com.habitlane.app.ui.util.SoundManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -41,7 +45,8 @@ import java.util.Locale
 @Immutable
 data class CareStatus(
     val protocol: CareProtocol,
-    val isCompletedToday: Boolean
+    val isCompletedToday: Boolean,
+    val dosesTakenToday: Int = 0
 )
 
 @Immutable
@@ -284,9 +289,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             protocolsFlow,
             db.careProtocolDao().getLogsForDateFlow(startOfDay, endOfDay)
         ) { protocols, todayCareLogs ->
-            val completedProtocolIds = todayCareLogs.map { it.protocolId }.toSet()
+            val countsByProtocol = todayCareLogs.groupingBy { it.protocolId }.eachCount()
             protocols.map { protocol ->
-                CareStatus(protocol, protocol.id in completedProtocolIds)
+                val taken = countsByProtocol[protocol.id] ?: 0
+                val target = protocol.timesPerDay.coerceAtLeast(1)
+                CareStatus(
+                    protocol = protocol,
+                    isCompletedToday = taken >= target,
+                    dosesTakenToday = taken
+                )
             }
         }
 
@@ -375,7 +386,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 dayCapacityStatusText = b1.dayCapacityStatusText,
                 suggestedBacklogCount = b1.suggestedBacklogCount
             )
-        }.stateIn(
+        }.flowOn(Dispatchers.Default).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = HomeUiState(
@@ -386,7 +397,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
         )
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             scheduleDayUseCase(date = today)
             try {
                 db.careProtocolDao().getProtocolById(1L)?.let {
@@ -563,10 +574,75 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleCare(protocolId: Long) {
-        viewModelScope.launch {
-            careRepository.toggleCareCompletion(protocolId)
-            userPrefs.awardXp(15)
-            isShiftingFlow.value = !isShiftingFlow.value
+        viewModelScope.launch(Dispatchers.IO) {
+            val protocol = careRepository.getProtocolById(protocolId) ?: return@launch
+            val today = LocalDate.now()
+            val zoneId = ZoneId.systemDefault()
+            val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val endOfDay = LocalDateTime.of(today, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+            val status = uiState.value.careStatuses.firstOrNull { it.protocol.id == protocolId }
+            val currentTaken = status?.dosesTakenToday ?: 0
+            val targetDoses = protocol.timesPerDay.coerceAtLeast(1)
+
+            if (currentTaken < targetDoses) {
+                careRepository.logCareCompletion(protocolId, System.currentTimeMillis())
+                userPrefs.awardXp(15)
+                syncMessageFlow.value = if (targetDoses > 1) {
+                    "${protocol.title}: Dose ${currentTaken + 1}/$targetDoses logged (+15 XP)"
+                } else {
+                    "${protocol.title} marked taken (+15 XP)"
+                }
+            } else {
+                careRepository.deleteLogForDate(protocolId, startOfDay, endOfDay)
+            }
+        }
+    }
+
+    fun addMedication(
+        name: String,
+        dosage: String,
+        frequencyType: FrequencyType,
+        timesPerDay: Int,
+        doseTimes: List<String>,
+        intervalDays: Int?,
+        guidance: String
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val normalizedTimes = if (doseTimes.isNotEmpty()) doseTimes else listOf("08:00")
+            val protocol = CareProtocol(
+                title = name.trim(),
+                dosage = dosage.trim().ifBlank { null },
+                protocolType = ProtocolType.MEDICATION,
+                frequencyType = frequencyType,
+                timesPerDay = timesPerDay.coerceIn(1, 4),
+                doseTimes = normalizedTimes,
+                intervalDays = intervalDays,
+                guidance = guidance,
+                timeOfDay = normalizedTimes.firstOrNull(),
+                dosageOrInstructions = listOfNotNull(
+                    dosage.trim().takeIf { it.isNotBlank() },
+                    guidance.takeIf { it.isNotBlank() }
+                ).joinToString(" • ")
+            )
+            val newId = careRepository.insertProtocol(protocol)
+            val savedProtocol = protocol.copy(id = newId)
+            try {
+                alarmScheduler.scheduleCareProtocolAlarm(savedProtocol)
+            } catch (_: Exception) {
+            }
+            syncMessageFlow.value = "Added ${protocol.title} (${normalizedTimes.joinToString(", ")})"
+        }
+    }
+
+    fun deleteMedication(protocolId: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val protocol = careRepository.getProtocolById(protocolId) ?: return@launch
+            try {
+                alarmScheduler.cancelCareProtocolAlarm(protocolId)
+            } catch (_: Exception) {
+            }
+            careRepository.deleteProtocol(protocol)
+            syncMessageFlow.value = "Removed ${protocol.title}"
         }
     }
 

@@ -38,7 +38,7 @@ import com.habitlane.app.data.local.entity.TimeBlock
         HabitLog::class,
         FocusSession::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 @TypeConverters(HabitLaneTypeConverters::class)

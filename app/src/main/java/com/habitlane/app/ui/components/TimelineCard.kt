@@ -39,16 +39,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -95,9 +100,13 @@ sealed interface TimelineEntry {
 
 private val timeFormatter = DateTimeFormatter.ofPattern("hh:mm a")
 private val timeRangeFormatter = DateTimeFormatter.ofPattern("hh:mm a")
+private val cachedZoneId: ZoneId by lazy { ZoneId.systemDefault() }
 
 /**
- * Custom HabitLane Brand Logo Badge (Matches the new Adaptive Launcher Icon).
+ * Flagship HabitLane Brand Logo Badge (Exact match to `image_166bcad9.png`:
+ * pure vibrant orange squircle with the 3-piece white geometric ascending lanes & checkmark mark,
+ * zero dark/purple surrounding frame).
+ * Uses `drawWithCache` so Path and Brush objects are allocated zero times during scroll/animation.
  */
 @Composable
 fun HabitLaneLogoBadge(
@@ -105,60 +114,98 @@ fun HabitLaneLogoBadge(
     size: Dp = 44.dp,
     cornerRadius: Dp = 14.dp
 ) {
-    Canvas(
+    Box(
         modifier = modifier
             .size(size)
             .clip(RoundedCornerShape(cornerRadius))
-    ) {
-        val w = this.size.width
-        val h = this.size.height
+            .drawWithCache {
+                val w = this.size.width
+                val h = this.size.height
 
-        // Warm Sunset Orange gradient base
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFFF7A2F), Color(0xFFEA580C)),
-                start = Offset.Zero,
-                end = Offset(w, h)
-            ),
-            size = Size(w, h),
-            cornerRadius = CornerRadius(cornerRadius.toPx(), cornerRadius.toPx())
-        )
+                val orangeBgBrush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFFF7724), Color(0xFFF45D08), Color(0xFFE04B00)),
+                    start = Offset(w * 0.1f, h * 0.08f),
+                    end = Offset(w * 0.9f, h * 0.92f)
+                )
 
-        // Inner Deep Charcoal squircle
-        val inset = w * 0.16f
-        drawRoundRect(
-            color = DeepInk,
-            topLeft = Offset(inset, inset),
-            size = Size(w - inset * 2f, h - inset * 2f),
-            cornerRadius = CornerRadius(w * 0.22f, w * 0.22f)
-        )
+                // Helper to map 0..108 icon coordinates into 0..w, 0..h
+                // Centered around the 22..86 mark area so it fills the squircle with balanced padding
+                fun sx(x: Float): Float = ((x - 16f) / 76f) * w
+                fun sy(y: Float): Float = ((y - 16f) / 76f) * h
 
-        // Secondary parallel momentum lane bar in Warm Orange
-        val lanePath = Path().apply {
-            moveTo(w * 0.34f, h * 0.40f)
-            lineTo(w * 0.49f, h * 0.25f)
-            lineTo(w * 0.55f, h * 0.31f)
-            lineTo(w * 0.40f, h * 0.46f)
-            close()
-        }
-        drawPath(path = lanePath, color = WarmSunsetOrange)
+                // Piece 1: Top-Left Ascending Slash with Flat Horizontal Top & Vertical Left Edge
+                val piece1Shadow = Path().apply {
+                    moveTo(sx(30.5f), sy(52.4f))
+                    lineTo(sx(38.6f), sy(41.9f))
+                    lineTo(sx(45.2f), sy(41.9f))
+                    lineTo(sx(30.5f), sy(62.2f))
+                    close()
+                }
+                val piece1 = Path().apply {
+                    moveTo(sx(30.5f), sy(51.0f))
+                    lineTo(sx(38.6f), sy(40.5f))
+                    lineTo(sx(45.2f), sy(40.5f))
+                    lineTo(sx(30.5f), sy(60.8f))
+                    close()
+                }
 
-        // Primary white geometric lane + checkmark ribbon
-        val checkPath = Path().apply {
-            moveTo(w * 0.32f, h * 0.52f)
-            lineTo(w * 0.38f, h * 0.46f)
-            lineTo(w * 0.45f, h * 0.53f)
-            lineTo(w * 0.63f, h * 0.35f)
-            lineTo(w * 0.69f, h * 0.41f)
-            lineTo(w * 0.45f, h * 0.65f)
-            close()
-        }
-        drawPath(path = checkPath, color = Color.White)
-    }
+                // Piece 2: Middle Ascending Chevron Ribbon with Peak & Right Step
+                val piece2Shadow = Path().apply {
+                    moveTo(sx(30.5f), sy(65.6f))
+                    lineTo(sx(50.8f), sy(36.9f))
+                    lineTo(sx(58.8f), sy(47.4f))
+                    lineTo(sx(54.5f), sy(53.2f))
+                    lineTo(sx(50.8f), sy(48.2f))
+                    lineTo(sx(30.5f), sy(76.2f))
+                    close()
+                }
+                val piece2 = Path().apply {
+                    moveTo(sx(30.5f), sy(64.2f))
+                    lineTo(sx(50.8f), sy(35.5f))
+                    lineTo(sx(58.8f), sy(46.0f))
+                    lineTo(sx(54.5f), sy(51.8f))
+                    lineTo(sx(50.8f), sy(46.8f))
+                    lineTo(sx(30.5f), sy(74.8f))
+                    close()
+                }
+
+                // Piece 3: Right Bold Checkmark Sweeping to Sharp Top-Right Tip
+                val piece3Shadow = Path().apply {
+                    moveTo(sx(46.2f), sy(58.6f))
+                    lineTo(sx(50.5f), sy(52.9f))
+                    lineTo(sx(54.8f), sy(58.6f))
+                    lineTo(sx(77.5f), sy(30.6f))
+                    lineTo(sx(77.5f), sy(43.6f))
+                    lineTo(sx(54.8f), sy(69.9f))
+                    close()
+                }
+                val piece3 = Path().apply {
+                    moveTo(sx(46.2f), sy(57.2f))
+                    lineTo(sx(50.5f), sy(51.5f))
+                    lineTo(sx(54.8f), sy(57.2f))
+                    lineTo(sx(77.5f), sy(29.2f))
+                    lineTo(sx(77.5f), sy(42.2f))
+                    lineTo(sx(54.8f), sy(68.5f))
+                    close()
+                }
+
+                val shadowColor = Color(0x337A2200)
+
+                onDrawBehind {
+                    drawRect(brush = orangeBgBrush)
+                    drawPath(path = piece1Shadow, color = shadowColor)
+                    drawPath(path = piece2Shadow, color = shadowColor)
+                    drawPath(path = piece3Shadow, color = shadowColor)
+                    drawPath(path = piece1, color = Color.White)
+                    drawPath(path = piece2, color = Color.White)
+                    drawPath(path = piece3, color = Color.White)
+                }
+            }
+    )
 }
 
 /**
- * Crisp Circular Animated Checkbox (Reference Image 1 & 3 style).
+ * Crisp Circular Animated Checkbox (Hardware-accelerated scale & cached stroke).
  */
 @Composable
 fun GoogleTasksCheckbox(
@@ -170,35 +217,38 @@ fun GoogleTasksCheckbox(
 ) {
     val checkProgress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "checkStrokeProgress"
     )
 
     val scale by animateFloatAsState(
         targetValue = if (checked) 1f else 0.96f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
         ),
         label = "checkScale"
     )
 
     val bgColor by animateColorAsState(
         targetValue = if (checked) checkedColor else Color.White,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = 140),
         label = "checkBgColor"
     )
 
     val borderColor by animateColorAsState(
         targetValue = if (checked) checkedColor else uncheckedBorderColor,
-        animationSpec = tween(durationMillis = 160),
+        animationSpec = tween(durationMillis = 140),
         label = "checkBorderColor"
     )
 
     Box(
         modifier = modifier
             .size(26.dp)
-            .scale(scale)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(CircleShape)
             .border(width = 1.8.dp, color = borderColor, shape = CircleShape)
             .background(bgColor)
@@ -286,8 +336,8 @@ fun CompactMetadataPill(
 }
 
 /**
- * Clean White Task Card with Surgical Left Accent Bar & Semantic Priority Badge
- * (Matches Reference Image 2 & Image 3).
+ * Clean White Task Card with Surgical Left Accent Bar & Semantic Priority Badge.
+ * Optimized with `remember` for date formatting and `graphicsLayer` for zero-recomposition alpha.
  */
 @Composable
 fun TaskTimelineCard(
@@ -298,18 +348,22 @@ fun TaskTimelineCard(
     onClick: (() -> Unit)? = null
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
-    val zoneId = ZoneId.systemDefault()
-    val scheduledTimeString = task.scheduledTime?.let {
-        Instant.ofEpochMilli(it).atZone(zoneId).format(timeFormatter)
+    val scheduledTimeString = remember(task.scheduledTime) {
+        task.scheduledTime?.let {
+            Instant.ofEpochMilli(it).atZone(cachedZoneId).format(timeFormatter)
+        }
+    }
+    val subtitleString = remember(task.durationMinutes, task.notes) {
+        val cleanNotes = task.notes?.takeIf { it.isNotBlank() }
+        if (cleanNotes != null) "${task.durationMinutes} mins • $cleanNotes" else "${task.durationMinutes} mins"
     }
 
     val rowAlpha by animateFloatAsState(
         targetValue = if (task.isCompleted) 0.58f else 1f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "taskRowAlpha"
     )
 
-    // Left 4dp vertical bar & semantic priority pill (Reference Image 2 & 3)
     val barColor = when {
         task.isCompleted -> VividEmerald
         isTopThree || task.priority == 2 -> WarmSunsetOrange
@@ -329,7 +383,7 @@ fun TaskTimelineCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 5.dp)
-            .alpha(rowAlpha)
+            .graphicsLayer { alpha = rowAlpha }
             .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -352,7 +406,6 @@ fun TaskTimelineCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                // Left: 4.5dp Vertical Accent Bar (Reference Image 3 style)
                 Box(
                     modifier = Modifier
                         .width(4.5.dp)
@@ -411,10 +464,7 @@ fun TaskTimelineCard(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = buildList {
-                                add("${task.durationMinutes} mins")
-                                task.notes?.takeIf { it.isNotBlank() }?.let { add(it) }
-                            }.joinToString(" • "),
+                            text = subtitleString,
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.sp,
                                 color = TextMutedSlate
@@ -439,7 +489,7 @@ fun TaskTimelineCard(
 }
 
 /**
- * Clean White TimeBlock Card with Surgical Left Accent Bar (Reference Image 3 Timeline Card style).
+ * Clean White TimeBlock Card with Surgical Left Accent Bar.
  */
 @Composable
 fun FixedBlockTimelineCard(
@@ -448,10 +498,14 @@ fun FixedBlockTimelineCard(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
-    val zoneId = ZoneId.systemDefault()
-    val startTime = Instant.ofEpochMilli(timeBlock.startTimestamp).atZone(zoneId).format(timeRangeFormatter)
-    val endTime = Instant.ofEpochMilli(timeBlock.endTimestamp).atZone(zoneId).format(timeRangeFormatter)
-    val durationMinutes = ((timeBlock.endTimestamp - timeBlock.startTimestamp) / 60_000L).coerceAtLeast(1L)
+    val timeRangeText = remember(timeBlock.startTimestamp, timeBlock.endTimestamp) {
+        val startTime = Instant.ofEpochMilli(timeBlock.startTimestamp).atZone(cachedZoneId).format(timeRangeFormatter)
+        val endTime = Instant.ofEpochMilli(timeBlock.endTimestamp).atZone(cachedZoneId).format(timeRangeFormatter)
+        "$startTime – $endTime"
+    }
+    val durationMinutes = remember(timeBlock.startTimestamp, timeBlock.endTimestamp) {
+        ((timeBlock.endTimestamp - timeBlock.startTimestamp) / 60_000L).coerceAtLeast(1L)
+    }
 
     val isExternalCal = !timeBlock.isLocalOnly
     val barColor = if (isExternalCal) RoyalBlueAccent else WarmSunsetOrange
@@ -519,7 +573,7 @@ fun FixedBlockTimelineCard(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "$startTime – $endTime",
+                        text = timeRangeText,
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.sp,
                             color = TextMutedSlate
@@ -542,7 +596,7 @@ fun FixedBlockTimelineCard(
 }
 
 /**
- * Clean White Routine Row in Timeline with Deep Charcoal Play Action Button (Reference Image 1 Tasks style).
+ * Clean White Routine Row in Timeline with Deep Charcoal Play Action Button.
  */
 @Composable
 fun RoutineTimelineRow(
@@ -552,8 +606,9 @@ fun RoutineTimelineRow(
     modifier: Modifier = Modifier
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
-    val zoneId = ZoneId.systemDefault()
-    val timeStr = Instant.ofEpochMilli(scheduledTimestamp).atZone(zoneId).format(timeRangeFormatter)
+    val timeStr = remember(scheduledTimestamp) {
+        Instant.ofEpochMilli(scheduledTimestamp).atZone(cachedZoneId).format(timeRangeFormatter)
+    }
     val isCompleted = routine.totalSteps > 0 && routine.completedSteps >= routine.totalSteps
     val barColor = if (isCompleted) VividEmerald else WarmSunsetOrange
 
@@ -627,7 +682,6 @@ fun RoutineTimelineRow(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Deep Charcoal Circular Action Button (Reference Image 1 Tasks list style)
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -660,7 +714,7 @@ fun HabitTimelineRow(
     val extendedColors = HabitLaneTheme.extendedColors
     val habitAlpha by animateFloatAsState(
         targetValue = if (isCompleted) 0.58f else 1f,
-        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "habitRowAlpha"
     )
 
@@ -668,7 +722,7 @@ fun HabitTimelineRow(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 5.dp)
-            .alpha(habitAlpha)
+            .graphicsLayer { alpha = habitAlpha }
             .clip(RoundedCornerShape(20.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

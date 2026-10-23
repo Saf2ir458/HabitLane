@@ -47,7 +47,7 @@ fun CareItemChip(
     )
 
     val iconText = when (protocol.protocolType) {
-        ProtocolType.MEDICATION -> "💊"
+        ProtocolType.MEDICATION, ProtocolType.SUPPLEMENT -> "💊"
         ProtocolType.HAIR_CARE -> "✨"
         ProtocolType.SKIN_CARE -> "🧴"
         ProtocolType.CHORE -> "🧹"

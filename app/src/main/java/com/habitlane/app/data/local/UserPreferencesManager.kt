@@ -110,6 +110,21 @@ class UserPreferencesManager private constructor(context: Context) {
     )
     val soundAndHapticsEnabled: StateFlow<Boolean> = _soundAndHapticsEnabled.asStateFlow()
 
+    private val _focusDurationMinutes = MutableStateFlow(
+        prefs.getInt(KEY_FOCUS_DURATION_MINS, 25).coerceIn(1, 240)
+    )
+    val focusDurationMinutes: StateFlow<Int> = _focusDurationMinutes.asStateFlow()
+
+    private val _shortBreakDurationMinutes = MutableStateFlow(
+        prefs.getInt(KEY_SHORT_BREAK_MINS, 5).coerceIn(1, 60)
+    )
+    val shortBreakDurationMinutes: StateFlow<Int> = _shortBreakDurationMinutes.asStateFlow()
+
+    private val _longBreakDurationMinutes = MutableStateFlow(
+        prefs.getInt(KEY_LONG_BREAK_MINS, 15).coerceIn(1, 90)
+    )
+    val longBreakDurationMinutes: StateFlow<Int> = _longBreakDurationMinutes.asStateFlow()
+
     private val _momentumState = MutableStateFlow(loadMomentumState())
     val momentumState: StateFlow<MomentumState> = _momentumState.asStateFlow()
 
@@ -407,12 +422,33 @@ class UserPreferencesManager private constructor(context: Context) {
         prefs.edit().putBoolean(KEY_SOUND_HAPTICS_ENABLED, enabled).apply()
     }
 
+    fun setFocusTimerDurations(
+        focusMinutes: Int,
+        shortBreakMinutes: Int,
+        longBreakMinutes: Int
+    ) {
+        val f = focusMinutes.coerceIn(1, 240)
+        val sb = shortBreakMinutes.coerceIn(1, 60)
+        val lb = longBreakMinutes.coerceIn(1, 90)
+        _focusDurationMinutes.value = f
+        _shortBreakDurationMinutes.value = sb
+        _longBreakDurationMinutes.value = lb
+        prefs.edit()
+            .putInt(KEY_FOCUS_DURATION_MINS, f)
+            .putInt(KEY_SHORT_BREAK_MINS, sb)
+            .putInt(KEY_LONG_BREAK_MINS, lb)
+            .apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "habitlane_user_prefs"
         private const val KEY_USER_NAME = "key_user_name"
         private const val KEY_ONBOARDING_COMPLETED = "key_onboarding_completed"
         private const val KEY_THEME_MODE = "key_theme_mode"
         private const val KEY_SOUND_HAPTICS_ENABLED = "key_sound_haptics_enabled"
+        private const val KEY_FOCUS_DURATION_MINS = "key_focus_duration_mins"
+        private const val KEY_SHORT_BREAK_MINS = "key_short_break_mins"
+        private const val KEY_LONG_BREAK_MINS = "key_long_break_mins"
 
         private const val KEY_TOTAL_XP = "key_total_xp"
         private const val KEY_STREAK_DAYS = "key_streak_days"

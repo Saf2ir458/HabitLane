@@ -7,10 +7,12 @@ import androidx.lifecycle.viewModelScope
 import com.habitlane.app.data.local.HabitLaneDatabase
 import com.habitlane.app.data.local.MomentumState
 import com.habitlane.app.data.local.UserPreferencesManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import java.time.Instant
 import java.time.LocalDate
@@ -307,7 +309,7 @@ class InsightsViewModel(application: Application) : AndroidViewModel(application
                 activeDaysInRange = activeDays,
                 rangeConsistencyPercent = consistencyPct
             )
-        }.stateIn(
+        }.flowOn(Dispatchers.Default).stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = InsightsUiState(momentum = userPrefs.momentumState.value)
