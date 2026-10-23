@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 
 enum class TaskFilter {
     ALL,
@@ -58,10 +61,10 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             selectedFilterFlow,
             searchQueryFlow
         ) { tasks, filter, query ->
-            val today = java.time.LocalDate.now()
-            val zoneId = java.time.ZoneId.systemDefault()
-            val startOfDay = java.time.LocalDateTime.of(today, java.time.LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
-            val endOfDay = java.time.LocalDateTime.of(today, java.time.LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+            val today = LocalDate.now()
+            val zoneId = ZoneId.systemDefault()
+            val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val endOfDay = LocalDateTime.of(today, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
 
             tasks.filter { task ->
                 val matchesQuery = query.isBlank() || task.title.contains(query, ignoreCase = true)
@@ -115,6 +118,27 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateTask(updatedTask: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.updateTask(updatedTask)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun deleteTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.deleteTask(task)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun restoreTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.insertTask(task)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
     fun addTask(
         title: String,
         durationMinutes: Int,
@@ -123,16 +147,20 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         notes: String? = null
     ) {
         viewModelScope.launch {
+            val todayNineAm = LocalDateTime.of(LocalDate.now(), LocalTime.of(9, 0))
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
             taskRepository.insertTask(
                 TaskItem(
-                    title = title,
+                    title = title.trim(),
                     durationMinutes = durationMinutes,
                     taskSetId = taskSetId,
                     priority = priority,
+                    scheduledTime = todayNineAm,
                     notes = notes
                 )
             )
-            // Auto slot if appropriate
             scheduleDayUseCase(date = LocalDate.now())
         }
     }

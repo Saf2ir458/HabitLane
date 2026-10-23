@@ -3,6 +3,7 @@ package com.habitlane.app.ui.screens.tasks
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,18 +30,19 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -50,6 +52,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,30 +60,30 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitlane.app.data.local.entity.TaskItem
+import com.habitlane.app.ui.components.EditTaskSheet
 import com.habitlane.app.ui.components.GoogleQuickAddSheet
 import com.habitlane.app.ui.components.GoogleTasksCheckbox
+import com.habitlane.app.ui.components.SwipeToDeleteRow
+import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
+import com.habitlane.app.ui.theme.TextMutedSlate
+import com.habitlane.app.ui.theme.VividEmerald
 import com.habitlane.app.ui.util.SoundManager
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-
-private val M3SurfaceContainer = Color(0xFF13151B)
-private val M3SurfaceContainerHighest = Color(0xFF1A1D24)
-private val M3Primary = Color(0xFF4F46E5)
-private val M3Success = Color(0xFF10B981)
-private val M3TextPrimary = Color(0xFFF8FAFC)
-private val M3TextSecondary = Color(0xFF94A3B8)
-private val M3TextTertiary = Color(0xFF64748B)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -91,11 +94,13 @@ fun TasksScreen(
     val uiState by viewModel.uiState.collectAsState()
     val extendedColors = HabitLaneTheme.extendedColors
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val soundManager = remember { SoundManager.getInstance(context) }
 
     var showBottomSheet by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<TaskItem?>(null) }
 
     LaunchedEffect(uiState.scheduleSuccessMessage) {
         uiState.scheduleSuccessMessage?.let { msg ->
@@ -104,14 +109,39 @@ fun TasksScreen(
         }
     }
 
+    editingTask?.let { task ->
+        EditTaskSheet(
+            task = task,
+            onDismiss = { editingTask = null },
+            onSave = { updated ->
+                viewModel.updateTask(updated)
+                editingTask = null
+            },
+            onDelete = { toDelete ->
+                editingTask = null
+                viewModel.deleteTask(toDelete)
+                scope.launch {
+                    val res = snackbarHostState.showSnackbar(
+                        message = "Deleted \"${toDelete.title}\"",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreTask(toDelete)
+                    }
+                }
+            }
+        )
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = extendedColors.background,
+        containerColor = extendedColors.canvas,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showBottomSheet = true },
-                containerColor = M3Primary,
+                containerColor = ElectricIndigo,
                 contentColor = Color.White,
                 shape = CircleShape,
                 modifier = Modifier
@@ -126,10 +156,9 @@ fun TasksScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Screen Title
             item {
                 Column {
                     Text(
@@ -137,51 +166,47 @@ fun TasksScreen(
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 24.sp,
-                            letterSpacing = (-0.3).sp
+                            letterSpacing = (-0.5).sp
                         ),
-                        color = M3TextPrimary
+                        color = extendedColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Manage your execution flow with priority filters",
                         style = MaterialTheme.typography.bodySmall,
-                        color = M3TextSecondary
+                        color = TextMutedSlate
                     )
                 }
             }
 
-            // Search Bar
             item {
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = { viewModel.setSearchQuery(it) },
-                    placeholder = { Text("Search tasks...", color = M3TextTertiary) },
+                    placeholder = { Text("Search tasks...", color = TextMutedSlate) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",
-                            tint = M3TextTertiary
+                            tint = TextMutedSlate
                         )
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = M3SurfaceContainer,
-                        unfocusedContainerColor = M3SurfaceContainer,
-                        focusedBorderColor = M3Primary,
-                        unfocusedBorderColor = M3SurfaceContainerHighest,
-                        focusedTextColor = M3TextPrimary,
-                        unfocusedTextColor = M3TextPrimary
+                        focusedContainerColor = extendedColors.surface,
+                        unfocusedContainerColor = extendedColors.surface,
+                        focusedBorderColor = ElectricIndigo,
+                        unfocusedBorderColor = extendedColors.divider,
+                        focusedTextColor = extendedColors.textPrimary,
+                        unfocusedTextColor = extendedColors.textPrimary
                     )
                 )
             }
 
-            // Filter Tabs Row ([All] [Today] [Upcoming] [Completed])
             item {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val filters = listOf(
                         TaskFilter.ALL to "All",
                         TaskFilter.TODAY to "Today",
@@ -195,13 +220,14 @@ fun TasksScreen(
                                 .clip(CircleShape)
                                 .clickable { viewModel.setFilter(filter) },
                             shape = CircleShape,
-                            color = if (isSelected) M3Primary else M3SurfaceContainer
+                            color = if (isSelected) ElectricIndigo else extendedColors.surface,
+                            border = BorderStroke(0.5.dp, if (isSelected) ElectricIndigo else extendedColors.divider)
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else M3TextSecondary,
+                                color = if (isSelected) Color.White else TextMutedSlate,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
                             )
@@ -210,14 +236,12 @@ fun TasksScreen(
                 }
             }
 
-            // Smart Auto-Schedule Banner
             item {
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = M3SurfaceContainer),
-                    border = null,
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                    color = extendedColors.surface,
+                    border = BorderStroke(0.5.dp, extendedColors.divider)
                 ) {
                     Row(
                         modifier = Modifier
@@ -235,13 +259,13 @@ fun TasksScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(M3Success.copy(alpha = 0.15f)),
+                                    .background(VividEmerald.copy(alpha = 0.14f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AutoAwesome,
                                     contentDescription = null,
-                                    tint = M3Success,
+                                    tint = VividEmerald,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -250,13 +274,13 @@ fun TasksScreen(
                                     text = "Smart Auto-Schedule",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = M3TextPrimary,
+                                    color = extendedColors.textPrimary,
                                     fontSize = 15.sp
                                 )
                                 Text(
                                     text = "Slot pending tasks into free calendar gaps",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = M3TextSecondary,
+                                    color = TextMutedSlate,
                                     fontSize = 12.sp
                                 )
                             }
@@ -264,8 +288,8 @@ fun TasksScreen(
 
                         Button(
                             onClick = { viewModel.autoScheduleToday() },
-                            colors = ButtonDefaults.buttonColors(containerColor = M3Success),
-                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = VividEmerald),
+                            shape = RoundedCornerShape(10.dp),
                             enabled = !uiState.isScheduling,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) {
@@ -273,30 +297,29 @@ fun TasksScreen(
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(14.dp),
                                     strokeWidth = 2.dp,
-                                    color = Color(0xFF101214)
+                                    color = Color.White
                                 )
                             } else {
-                                Text("Schedule", color = Color(0xFF101214), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                Text("Schedule", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                             }
                         }
                     }
                 }
             }
 
-            // Task Items
             if (uiState.tasks.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 40.dp),
+                            .padding(vertical = 48.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tasks found.\nTap + below to add a new task!",
+                            text = "Your lane is clear today. Tap + to add a task.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = M3TextTertiary,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            color = TextMutedSlate,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -306,19 +329,35 @@ fun TasksScreen(
                     key = { it.id },
                     contentType = { "task_item" }
                 ) { task ->
-                    RoutineFlowTaskCard(
-                        task = task,
-                        onToggle = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                            soundManager.playCheckClick()
-                            viewModel.toggleTask(task)
+                    SwipeToDeleteRow(
+                        onDelete = {
+                            viewModel.deleteTask(task)
+                            scope.launch {
+                                val res = snackbarHostState.showSnackbar(
+                                    message = "Deleted \"${task.title}\"",
+                                    actionLabel = "Undo",
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    viewModel.restoreTask(task)
+                                }
+                            }
                         }
-                    )
+                    ) {
+                        RoutineFlowTaskCard(
+                            task = task,
+                            onToggle = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                soundManager.playCheckClick()
+                                viewModel.toggleTask(task)
+                            },
+                            onClick = { editingTask = task }
+                        )
+                    }
                 }
             }
         }
 
-        // Google-Grade Quick Add Task Modal Bottom Sheet
         if (showBottomSheet) {
             GoogleQuickAddSheet(
                 onDismiss = { showBottomSheet = false },
@@ -339,6 +378,7 @@ fun TasksScreen(
 fun RoutineFlowTaskCard(
     task: TaskItem,
     onToggle: () -> Unit,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
@@ -354,86 +394,88 @@ fun RoutineFlowTaskCard(
             else -> scheduledDate.format(DateTimeFormatter.ofPattern("MMM d"))
         }
         "$datePrefix • ${Instant.ofEpochMilli(it).atZone(zoneId).format(timeFormatter)}"
-    } ?: "Unscheduled • ${task.durationMinutes}m"
+    } ?: task.notes?.takeIf { it.isNotBlank() } ?: "Unscheduled"
 
-    val (priorityLabel, priorityColor) = when (task.priority) {
-        3 -> "High" to extendedColors.coral
-        2 -> "Medium" to extendedColors.amber
-        else -> "Low" to extendedColors.cyan
-    }
-
-    val cardAlpha by animateFloatAsState(
-        targetValue = if (task.isCompleted) 0.55f else 1f,
-        animationSpec = tween(durationMillis = 250, easing = FastOutSlowInEasing),
+    val rowAlpha by animateFloatAsState(
+        targetValue = if (task.isCompleted) 0.48f else 1f,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         label = "taskCardAlpha"
     )
 
-    Card(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .alpha(cardAlpha)
+            .alpha(rowAlpha)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = M3Success)
-            ) { onToggle() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = M3SurfaceContainer),
-        border = null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                indication = ripple(color = VividEmerald)
+            ) {
+                if (onClick != null) onClick() else onToggle()
+            }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                // Google Tasks circular animated checkmark
                 GoogleTasksCheckbox(
                     checked = task.isCompleted,
                     onCheckedChange = onToggle,
-                    checkedColor = M3Success,
-                    uncheckedBorderColor = M3TextTertiary
+                    checkedColor = VividEmerald,
+                    uncheckedBorderColor = TextMutedSlate.copy(alpha = 0.55f)
                 )
 
-                Column {
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = task.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = if (task.isCompleted) FontWeight.Normal else FontWeight.Medium,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
-                        color = if (task.isCompleted) M3TextTertiary else M3TextPrimary,
-                        fontSize = 15.sp
+                        color = if (task.isCompleted) TextMutedSlate else extendedColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = scheduledString,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = M3TextSecondary,
-                        fontSize = 11.sp
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            color = TextMutedSlate
+                        )
                     )
                 }
             }
 
-            // Priority Badge on the right
+            Spacer(modifier = Modifier.width(12.dp))
+
             Surface(
-                shape = CircleShape,
-                color = M3SurfaceContainerHighest
+                shape = RoundedCornerShape(6.dp),
+                color = extendedColors.pillBackground
             ) {
                 Text(
-                    text = priorityLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = priorityColor,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    text = "${task.durationMinutes}m",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextMutedSlate
+                    ),
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
         }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 38.dp),
+            thickness = 0.5.dp,
+            color = extendedColors.divider
+        )
     }
 }

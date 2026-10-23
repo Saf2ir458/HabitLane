@@ -5,8 +5,10 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.habitlane.app.data.local.AppThemeMode
 import com.habitlane.app.data.local.DatabaseSeeder
 import com.habitlane.app.data.local.HabitLaneDatabase
+import com.habitlane.app.data.local.UserPreferencesManager
 import com.habitlane.app.data.local.entity.CareProtocol
 import com.habitlane.app.data.local.entity.Habit
 import com.habitlane.app.data.local.entity.HabitLog
@@ -22,11 +24,11 @@ import com.habitlane.app.service.alarm.AlarmScheduler
 import com.habitlane.app.service.calendar.CalendarSyncManager
 import com.habitlane.app.ui.components.RoutineItemData
 import com.habitlane.app.ui.components.TimelineEntry
+import com.habitlane.app.ui.util.SoundManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -43,7 +45,9 @@ data class CareStatus(
 
 @Immutable
 data class HomeUiState(
-    val userName: String = "Ahmed",
+    val userName: String = "Friend",
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val soundAndHapticsEnabled: Boolean = true,
     val completionPercentage: Int = 0,
     val tasksCountText: String = "0/0",
     val habitsCountText: String = "0/0",
@@ -54,13 +58,12 @@ data class HomeUiState(
     val isShifting: Boolean = false,
     val isSyncingCalendar: Boolean = false,
     val syncMessage: String? = null,
-    // Anti-Churn & Paper Notebook features:
     val yesterdayUnfinishedTasks: List<TaskItem> = emptyList(),
     val pinnedAllDayBlocks: List<TimeBlock> = emptyList(),
     val isRolloverDismissed: Boolean = false,
     val totalCommittedMinutes: Int = 0,
     val dayCapacityPercent: Float = 0f,
-    val dayCapacityHoursText: String = "0.0 hrs",
+    val dayCapacityHoursText: String = "0.0 hrs planned",
     val dayCapacityStatusText: String = "Healthy day flow",
     val suggestedBacklogCount: Int = 0
 ) {
@@ -104,9 +107,17 @@ private data class SubBundle2(
     val isRolloverDismissed: Boolean
 )
 
+private data class UserPrefsSnapshot(
+    val userName: String,
+    val themeMode: AppThemeMode,
+    val soundAndHapticsEnabled: Boolean
+)
+
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = HabitLaneDatabase.getDatabase(application)
+    private val userPrefs = UserPreferencesManager.getInstance(application)
+    private val soundManager = SoundManager.getInstance(application)
     private val taskRepository = TaskRepositoryImpl(db.taskDao(), db.taskSetDao())
     private val timeBlockRepository = TimeBlockRepositoryImpl(db.timeBlockDao())
     private val careRepository = CareRepositoryImpl(db.careProtocolDao())
@@ -177,17 +188,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             routinesWithStepsFlow,
             habitsWithLogsFlow
         ) { allTasks, blocks, routinesList, habitsList ->
-            // 1. Separate yesterday's unfinished tasks from today's timeline
             val yesterdayUnfinished = allTasks.filter { task ->
                 !task.isCompleted && task.scheduledTime != null && task.scheduledTime < startOfDay
             }
 
-            // 2. Today's tasks (scheduled for today or unscheduled newly created)
             val todayTasks = allTasks.filter { task ->
                 task.scheduledTime == null || (task.scheduledTime >= startOfDay && task.scheduledTime <= endOfDay)
             }
 
-            // 3. Separate All-Day / Long Events (>= 4 hours or TBD/All-Day) from regular timeline
             val (pinnedAllDayBlocks, normalBlocks) = blocks.partition { block ->
                 val durationMinutes = (block.endTimestamp - block.startTimestamp) / 60_000L
                 val hasTbd = block.title.contains("Time TBD", ignoreCase = true) || block.title.contains("TBD", ignoreCase = true)
@@ -196,43 +204,34 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val entries = mutableListOf<TimelineEntry>()
-
-            // A. Fixed blocks (Calendar events and in-app time blocks)
             normalBlocks.forEach { entries.add(TimelineEntry.BlockEntry(it)) }
-
-            // B. Today's tasks
             todayTasks.forEach { entries.add(TimelineEntry.TaskEntry(it)) }
 
-            // C. Routines mapped to natural chronological day times
             routinesList.forEach { routine ->
                 val timeMillis = when {
                     routine.category.contains("morning", ignoreCase = true) || routine.title.contains("morning", ignoreCase = true) ->
-                        startOfDay + 8 * 3600_000L // 08:00 AM
+                        startOfDay + 8 * 3600_000L
                     routine.category.contains("night", ignoreCase = true) || routine.title.contains("night", ignoreCase = true) || routine.title.contains("evening", ignoreCase = true) ->
-                        startOfDay + 21 * 3600_000L + 30 * 60_000L // 09:30 PM
+                        startOfDay + 21 * 3600_000L + 30 * 60_000L
                     routine.category.contains("workout", ignoreCase = true) || routine.title.contains("gym", ignoreCase = true) || routine.title.contains("workout", ignoreCase = true) ->
-                        startOfDay + 16 * 3600_000L // 04:00 PM
+                        startOfDay + 16 * 3600_000L
                     routine.category.contains("study", ignoreCase = true) || routine.title.contains("study", ignoreCase = true) ->
-                        startOfDay + 14 * 3600_000L // 02:00 PM
-                    else -> startOfDay + 10 * 3600_000L // 10:00 AM
+                        startOfDay + 14 * 3600_000L
+                    else -> startOfDay + 10 * 3600_000L
                 }
                 entries.add(TimelineEntry.RoutineEntry(routine, timeMillis))
             }
 
-            // D. Habits mapped to clean chronological checkpoints
             habitsList.forEachIndexed { index, (habit, isCompleted) ->
                 val habitTime = startOfDay + 8 * 3600_000L + (15 + index * 15) * 60_000L
                 entries.add(TimelineEntry.HabitEntry(habit, isCompleted, habitTime))
             }
 
-            // Unified Chronological Stream: everything flows in one continuous sequence
             val sortedEntries = entries.sortedWith(
                 compareBy<TimelineEntry> { it.timestamp == 0L }
                     .thenBy { it.timestamp }
             )
 
-            // 4. Strict Day Capacity Calculation (Active waking hours budget = 14 hours / 840 mins)
-            // EXCLUDE all Google Calendar events that are marked as all-day, have "Time TBD", or duration >= 240 mins (4 hours)
             val eligibleBlocks = blocks.filter { block ->
                 val durationMinutes = ((block.endTimestamp - block.startTimestamp) / (60 * 1000L)).toInt()
                 val isTbd = block.title.contains("Time TBD", ignoreCase = true) || block.title.contains("TBD", ignoreCase = true)
@@ -247,7 +246,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val taskMinutes = todayTasks.sumOf { it.durationMinutes }
             val totalCommitted = blockMinutes + taskMinutes
             val totalHours = totalCommitted / 60f
-            val dailyBudgetMinutes = 840 // 14 active waking hours (e.g. 8:00 AM - 10:00 PM)
+            val dailyBudgetMinutes = 840
             val capacityPercent = (totalCommitted.toFloat() / dailyBudgetMinutes.toFloat()) * 100f
             val hoursText = String.format(Locale.US, "%.1f hrs planned", totalHours)
 
@@ -315,7 +314,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        uiState = combine(subBundle1, subBundle2, isRolloverDismissedFlow) { b1, b2, rolloverDismissed ->
+        val prefsFlow = combine(
+            userPrefs.userName,
+            userPrefs.themeMode,
+            userPrefs.soundAndHapticsEnabled
+        ) { name, theme, sound ->
+            UserPrefsSnapshot(name, theme, sound)
+        }
+
+        uiState = combine(subBundle1, subBundle2, isRolloverDismissedFlow, prefsFlow) { b1, b2, rolloverDismissed, userSnapshot ->
             val tasks = b1.timeline.filterIsInstance<TimelineEntry.TaskEntry>().map { it.task }
             val completedTasks = tasks.count { it.isCompleted }
             val totalTasks = tasks.size
@@ -334,7 +341,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             } else 0
 
             HomeUiState(
-                userName = "Ahmed",
+                userName = userSnapshot.userName,
+                themeMode = userSnapshot.themeMode,
+                soundAndHapticsEnabled = userSnapshot.soundAndHapticsEnabled,
                 completionPercentage = calculatedPercentage,
                 tasksCountText = "$completedTasks/$totalTasks",
                 habitsCountText = "$completedHabits/$totalHabits",
@@ -357,14 +366,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = HomeUiState()
+            initialValue = HomeUiState(
+                userName = userPrefs.userName.value,
+                themeMode = userPrefs.themeMode.value,
+                soundAndHapticsEnabled = userPrefs.soundAndHapticsEnabled.value
+            )
         )
 
-        // Seed sample data and initial auto-schedule
         viewModelScope.launch {
-            DatabaseSeeder.seedIfEmpty(db)
             scheduleDayUseCase(date = today)
-
             try {
                 db.careProtocolDao().getProtocolById(1L)?.let {
                     if (!it.timeOfDay.isNullOrBlank()) {
@@ -376,10 +386,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateUserName(newName: String) {
+        userPrefs.setUserName(newName)
+    }
+
+    fun updateThemeMode(mode: AppThemeMode) {
+        userPrefs.setThemeMode(mode)
+    }
+
+    fun updateSoundAndHaptics(enabled: Boolean) {
+        userPrefs.setSoundAndHapticsEnabled(enabled)
+        soundManager.setSoundEnabled(enabled)
+    }
+
+    fun wipeAllData() {
+        viewModelScope.launch {
+            DatabaseSeeder.wipeAllData(db)
+            syncMessageFlow.value = "All data wiped. Clean slate restored."
+        }
+    }
+
     fun seedDefaultData() {
         viewModelScope.launch {
-            DatabaseSeeder.seedIfEmpty(db)
+            DatabaseSeeder.seedMorningAndNightTemplates(db)
             scheduleDayUseCase(date = LocalDate.now())
+            syncMessageFlow.value = "Morning & Night Routine templates added."
         }
     }
 
@@ -393,6 +424,27 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val task = taskRepository.getTaskById(taskId) ?: return@launch
             taskRepository.updateTask(task.copy(isCompleted = !task.isCompleted))
+        }
+    }
+
+    fun updateTask(updatedTask: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.updateTask(updatedTask)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun deleteTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.deleteTask(task)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun restoreTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.insertTask(task)
+            scheduleDayUseCase(date = LocalDate.now())
         }
     }
 
@@ -411,10 +463,36 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateHabit(updatedHabit: Habit) {
+        viewModelScope.launch {
+            db.habitDao().updateHabit(updatedHabit)
+        }
+    }
+
+    fun deleteHabit(habit: Habit) {
+        viewModelScope.launch {
+            db.habitLogDao().deleteLogsForHabit(habit.id)
+            db.habitDao().deleteHabitById(habit.id)
+        }
+    }
+
+    fun restoreHabit(habit: Habit) {
+        viewModelScope.launch {
+            db.habitDao().insertHabit(habit)
+        }
+    }
+
+    fun deleteRoutine(routineId: Long) {
+        viewModelScope.launch {
+            db.routineStepDao().deleteStepsForRoutine(routineId)
+            db.routineDao().deleteRoutineById(routineId)
+        }
+    }
+
     fun toggleCare(protocolId: Long) {
         viewModelScope.launch {
             careRepository.toggleCareCompletion(protocolId)
-            isShiftingFlow.value = !isShiftingFlow.value // trigger recalculation
+            isShiftingFlow.value = !isShiftingFlow.value
         }
     }
 
@@ -478,8 +556,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val result = calendarSyncManager.syncTodayEvents()
             isSyncingCalendarFlow.value = false
             syncMessageFlow.value = if (result.isSuccess) {
-                if (result.isSuccess) "Synced ${result.getOrNull() ?: 0} external calendar events"
-                else "Calendar sync unavailable"
+                "Synced ${result.getOrNull() ?: 0} external calendar events"
             } else {
                 result.exceptionOrNull()?.message ?: "Calendar sync unavailable"
             }
@@ -492,11 +569,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun quickAddTask(title: String, durationMinutes: Int, priority: Int = 2) {
         viewModelScope.launch {
+            val todayNineAm = LocalDateTime.of(LocalDate.now(), LocalTime.of(9, 0))
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
             taskRepository.insertTask(
                 TaskItem(
-                    title = title,
+                    title = title.trim(),
                     durationMinutes = durationMinutes,
                     priority = priority,
+                    scheduledTime = todayNineAm,
                     isCompleted = false
                 )
             )
@@ -532,9 +614,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateTimeBlock(updatedBlock: TimeBlock) {
+        viewModelScope.launch {
+            db.timeBlockDao().updateTimeBlock(updatedBlock)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
     fun deleteTimeBlock(timeBlock: TimeBlock) {
         viewModelScope.launch {
             timeBlockRepository.deleteTimeBlock(timeBlock)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun restoreTimeBlock(timeBlock: TimeBlock) {
+        viewModelScope.launch {
+            timeBlockRepository.insertTimeBlock(timeBlock)
             scheduleDayUseCase(date = LocalDate.now())
         }
     }

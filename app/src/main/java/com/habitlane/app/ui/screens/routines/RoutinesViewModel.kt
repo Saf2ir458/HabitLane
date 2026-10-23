@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.habitlane.app.data.local.DatabaseSeeder
 import com.habitlane.app.data.local.HabitLaneDatabase
 import com.habitlane.app.data.local.entity.CareProtocol
 import com.habitlane.app.data.local.entity.FrequencyType
@@ -68,7 +67,6 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     private val selectedCategoryFlow = MutableStateFlow("All")
     private val refreshTrigger = MutableStateFlow(0)
 
-    // Reactive Routines combined with real RoutineStep progress
     private val routinesWithStepsFlow = combine(
         db.routineDao().getAllRoutinesFlow(),
         db.routineStepDao().getAllStepsFlow()
@@ -94,7 +92,6 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    // Reactive Habits combined with HabitLog completions for today
     private val habitsWithLogsFlow = combine(
         db.habitDao().getAllHabitsFlow(),
         db.habitLogDao().getAllLogsFlow()
@@ -119,13 +116,7 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
     val uiState: StateFlow<RoutinesUiState>
 
     init {
-        // Seed default database entities if first launch
-        viewModelScope.launch {
-            DatabaseSeeder.seedIfEmpty(db)
-        }
-
         val protocolsFlow = careRepository.getAllProtocolsFlow()
-
         val tabAndCategoryFlow = combine(selectedTabFlow, selectedCategoryFlow) { tab, cat -> tab to cat }
         val routinesAndHabitsFlow = combine(routinesWithStepsFlow, habitsWithLogsFlow) { r, h -> r to h }
 
@@ -220,7 +211,6 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
                 )
             )
 
-            // Seed initial starter step
             db.routineStepDao().insertStep(
                 RoutineStep(
                     routineId = newRoutineId,
@@ -256,10 +246,22 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun updateHabit(updatedHabit: Habit) {
+        viewModelScope.launch {
+            db.habitDao().updateHabit(updatedHabit)
+        }
+    }
+
     fun deleteHabit(habitId: Long) {
         viewModelScope.launch {
             db.habitLogDao().deleteLogsForHabit(habitId)
             db.habitDao().deleteHabitById(habitId)
+        }
+    }
+
+    fun restoreHabit(habit: Habit) {
+        viewModelScope.launch {
+            db.habitDao().insertHabit(habit)
         }
     }
 
@@ -274,12 +276,10 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
             val habit = db.habitDao().getHabitById(habitId) ?: return@launch
 
             if (existingLog != null) {
-                // Untoggle habit
                 db.habitLogDao().deleteLogForDate(habitId, startOfDay, endOfDay)
                 val newStreak = max(0, habit.streakCount - 1)
                 db.habitDao().updateHabit(habit.copy(streakCount = newStreak))
             } else {
-                // Complete habit
                 db.habitLogDao().insertLog(
                     HabitLog(
                         habitId = habitId,

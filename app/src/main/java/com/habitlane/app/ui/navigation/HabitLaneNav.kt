@@ -15,7 +15,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -55,7 +53,9 @@ import com.habitlane.app.ui.screens.home.HomeScreen
 import com.habitlane.app.ui.screens.routines.RoutineDetailScreen
 import com.habitlane.app.ui.screens.routines.RoutinesScreen
 import com.habitlane.app.ui.screens.tasks.TasksScreen
+import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
+import com.habitlane.app.ui.theme.TextMutedSlate
 
 val TOP_LEVEL_DESTINATIONS = listOf(
     TopLevelDestination.Home,
@@ -80,10 +80,9 @@ fun HabitLaneApp() {
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = extendedColors.background,
+        containerColor = extendedColors.canvas,
         bottomBar = {
             if (isTopLevel) {
-                // Minimalist 5-Tab Floating Dock (active label only, clean vector icons)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -92,8 +91,8 @@ fun HabitLaneApp() {
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = Color(0xFF13151B),
-                        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.08f)),
+                        color = extendedColors.surface,
+                        border = BorderStroke(0.5.dp, extendedColors.divider),
                         shadowElevation = 8.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -110,12 +109,12 @@ fun HabitLaneApp() {
                                 } == true
 
                                 val activeBgColor by animateColorAsState(
-                                    targetValue = if (isSelected) Color(0xFF4F46E5) else Color.Transparent,
+                                    targetValue = if (isSelected) ElectricIndigo else Color.Transparent,
                                     animationSpec = tween(durationMillis = 200),
                                     label = "tabBg"
                                 )
                                 val contentTint by animateColorAsState(
-                                    targetValue = if (isSelected) Color.White else Color(0xFF94A3B8),
+                                    targetValue = if (isSelected) Color.White else TextMutedSlate,
                                     animationSpec = tween(durationMillis = 200),
                                     label = "tabTint"
                                 )
@@ -126,7 +125,7 @@ fun HabitLaneApp() {
                                         .background(activeBgColor)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(bounded = true, color = Color(0xFF4F46E5))
+                                            indication = ripple(bounded = true, color = ElectricIndigo)
                                         ) {
                                             navController.navigate(destination) {
                                                 popUpTo(navController.graph.findStartDestination().id) {

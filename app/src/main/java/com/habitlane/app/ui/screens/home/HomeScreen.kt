@@ -1,14 +1,11 @@
 package com.habitlane.app.ui.screens.home
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,32 +25,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,24 +60,35 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.habitlane.app.data.local.entity.Habit
 import com.habitlane.app.data.local.entity.TaskItem
 import com.habitlane.app.data.local.entity.TimeBlock
 import com.habitlane.app.service.calendar.rememberCalendarPermissionLauncher
 import com.habitlane.app.ui.components.CreateRoutineSheet
 import com.habitlane.app.ui.components.CreateTimeBlockSheet
+import com.habitlane.app.ui.components.EditHabitSheet
+import com.habitlane.app.ui.components.EditTaskSheet
+import com.habitlane.app.ui.components.EditTimeBlockSheet
 import com.habitlane.app.ui.components.FixedBlockTimelineCard
 import com.habitlane.app.ui.components.GoogleQuickAddSheet
 import com.habitlane.app.ui.components.HabitTimelineRow
+import com.habitlane.app.ui.components.MorningRolloverCard
 import com.habitlane.app.ui.components.QuickAddMenuSheet
 import com.habitlane.app.ui.components.RoutineItemData
 import com.habitlane.app.ui.components.RoutineTimelineRow
+import com.habitlane.app.ui.components.SettingsSheet
+import com.habitlane.app.ui.components.SwipeToDeleteRow
 import com.habitlane.app.ui.components.TaskTimelineCard
 import com.habitlane.app.ui.components.TimelineEntry
+import com.habitlane.app.ui.theme.CleanCyan
+import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
+import com.habitlane.app.ui.theme.TextMutedSlate
 import com.habitlane.app.ui.util.SoundManager
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -128,9 +127,12 @@ fun HomeScreen(
     var showAddTaskSheet by remember { mutableStateOf(false) }
     var showCreateTimeBlockSheet by remember { mutableStateOf(false) }
     var showCreateRoutineSheet by remember { mutableStateOf(false) }
-    var selectedTimeBlockForDetails by remember { mutableStateOf<TimeBlock?>(null) }
-    var showProfileDialog by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
     var showShiftMenu by remember { mutableStateOf(false) }
+
+    var editingTask by remember { mutableStateOf<TaskItem?>(null) }
+    var editingTimeBlock by remember { mutableStateOf<TimeBlock?>(null) }
+    var editingHabit by remember { mutableStateOf<Habit?>(null) }
 
     LaunchedEffect(uiState.syncMessage) {
         uiState.syncMessage?.let {
@@ -139,149 +141,96 @@ fun HomeScreen(
         }
     }
 
-    // Profile & Settings Dialog
-    if (showProfileDialog) {
-        AlertDialog(
-            onDismissRequest = { showProfileDialog = false },
-            containerColor = Color(0xFF13151B),
-            shape = RoundedCornerShape(20.dp),
-            title = {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Account & Preferences",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFF8FAFC)
+    // Profile & Settings Bottom Sheet (Connected to Top-Right Avatar Icon)
+    if (showSettingsSheet) {
+        SettingsSheet(
+            userName = uiState.userName,
+            themeMode = uiState.themeMode,
+            soundAndHapticsEnabled = uiState.soundAndHapticsEnabled,
+            onUpdateUserName = { viewModel.updateUserName(it) },
+            onUpdateThemeMode = { viewModel.updateThemeMode(it) },
+            onUpdateSoundAndHaptics = { viewModel.updateSoundAndHaptics(it) },
+            onResetAndWipeAllData = {
+                viewModel.wipeAllData()
+                showSettingsSheet = false
+            },
+            onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    // Tap-to-Edit Task Bottom Sheet
+    editingTask?.let { task ->
+        EditTaskSheet(
+            task = task,
+            onDismiss = { editingTask = null },
+            onSave = { updated ->
+                viewModel.updateTask(updated)
+                editingTask = null
+            },
+            onDelete = { toDelete ->
+                editingTask = null
+                viewModel.deleteTask(toDelete)
+                scope.launch {
+                    val res = snackbarHostState.showSnackbar(
+                        message = "Deleted \"${toDelete.title}\"",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
                     )
-                    IconButton(
-                        onClick = { showProfileDialog = false },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = Color(0xFF94A3B8),
-                            modifier = Modifier.size(18.dp)
-                        )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreTask(toDelete)
                     }
                 }
+            }
+        )
+    }
+
+    // Tap-to-Edit TimeBlock Bottom Sheet
+    editingTimeBlock?.let { block ->
+        EditTimeBlockSheet(
+            timeBlock = block,
+            onDismiss = { editingTimeBlock = null },
+            onSave = { updated ->
+                viewModel.updateTimeBlock(updated)
+                editingTimeBlock = null
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    // User Badge
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF1A1D24),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF4F46E5).copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = uiState.userName.take(1).uppercase(),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
-                                    color = Color(0xFF818CF8)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = uiState.userName,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFF8FAFC),
-                                    fontSize = 15.sp
-                                )
-                                Text(
-                                    text = "HabitLane Pro • Active",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF94A3B8)
-                                )
-                            }
-                        }
-                    }
-
-                    // Preferences
-                    Text(
-                        text = "Preferences",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF64748B),
-                        letterSpacing = 1.sp
+            onDelete = { toDelete ->
+                editingTimeBlock = null
+                viewModel.deleteTimeBlock(toDelete)
+                scope.launch {
+                    val res = snackbarHostState.showSnackbar(
+                        message = "Deleted \"${toDelete.title}\"",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
                     )
-
-                    var notificationsEnabled by remember { mutableStateOf(true) }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Daily Routine Reminders",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFF8FAFC)
-                        )
-                        Switch(
-                            checked = notificationsEnabled,
-                            onCheckedChange = { notificationsEnabled = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color(0xFFF8FAFC),
-                                checkedTrackColor = Color(0xFF4F46E5),
-                                uncheckedThumbColor = Color(0xFF94A3B8),
-                                uncheckedTrackColor = Color(0xFF1A1D24)
-                            )
-                        )
-                    }
-
-                    // Database Seeding
-                    Text(
-                        text = "Data Management",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF64748B),
-                        letterSpacing = 1.sp
-                    )
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                viewModel.seedDefaultData()
-                                showProfileDialog = false
-                            },
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF1A1D24)
-                    ) {
-                        Text(
-                            text = "Load Fresh Starter Routines & Tasks",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF818CF8),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                        )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreTimeBlock(toDelete)
                     }
                 }
+            }
+        )
+    }
+
+    // Tap-to-Edit Habit Bottom Sheet
+    editingHabit?.let { habit ->
+        EditHabitSheet(
+            habit = habit,
+            onDismiss = { editingHabit = null },
+            onSave = { updated ->
+                viewModel.updateHabit(updated)
+                editingHabit = null
             },
-            confirmButton = {
-                Button(
-                    onClick = { showProfileDialog = false },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Done", color = Color.White, fontWeight = FontWeight.SemiBold)
+            onDelete = { toDelete ->
+                editingHabit = null
+                viewModel.deleteHabit(toDelete)
+                scope.launch {
+                    val res = snackbarHostState.showSnackbar(
+                        message = "Deleted \"${toDelete.title}\"",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreHabit(toDelete)
+                    }
                 }
             }
         )
@@ -289,12 +238,12 @@ fun HomeScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFF090A0F),
+        containerColor = extendedColors.canvas,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showQuickAddMenu = true },
-                containerColor = Color(0xFF4F46E5),
+                containerColor = ElectricIndigo,
                 contentColor = Color.White,
                 shape = CircleShape,
                 modifier = Modifier
@@ -318,7 +267,6 @@ fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Top Row: Greeting, Date, and Subtle Notification Bell / Profile
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -330,15 +278,15 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.titleLarge.copy(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 22.sp,
-                                    letterSpacing = (-0.4).sp
+                                    letterSpacing = (-0.5).sp
                                 ),
-                                color = Color(0xFFF8FAFC)
+                                color = extendedColors.textPrimary
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = todayFormatted,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF94A3B8)
+                                color = TextMutedSlate
                             )
                         }
 
@@ -351,30 +299,30 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF13151B)),
+                                    .background(extendedColors.surface),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Notifications,
                                     contentDescription = "Notifications",
-                                    tint = Color(0xFF94A3B8),
+                                    tint = TextMutedSlate,
                                     modifier = Modifier.size(17.dp)
                                 )
                             }
 
-                            // Profile Avatar
+                            // Top-Right Profile & Settings Avatar
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF13151B))
-                                    .clickable { showProfileDialog = true },
+                                    .background(extendedColors.surface)
+                                    .clickable { showSettingsSheet = true },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Person,
-                                    contentDescription = "Profile",
-                                    tint = Color(0xFF4F46E5),
+                                    contentDescription = "Profile & Settings",
+                                    tint = ElectricIndigo,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -393,8 +341,8 @@ fun HomeScreen(
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF13151B),
-                        border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.05f)),
+                        color = extendedColors.surface,
+                        border = BorderStroke(0.5.dp, extendedColors.divider),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -414,19 +362,19 @@ fun HomeScreen(
                                         text = "DAILY FLOW",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = Color(0xFF94A3B8),
+                                        color = TextMutedSlate,
                                         letterSpacing = 1.sp,
                                         fontSize = 11.sp
                                     )
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xFF4F46E5).copy(alpha = 0.15f)
+                                        color = ElectricIndigo.copy(alpha = 0.14f)
                                     ) {
                                         Text(
                                             text = uiState.tasksCountText,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Medium,
-                                            color = Color(0xFF818CF8),
+                                            color = ElectricIndigo,
                                             fontSize = 10.sp,
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                                         )
@@ -437,33 +385,31 @@ fun HomeScreen(
                                     text = "${uiState.completionPercentage}%",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color(0xFFF8FAFC),
+                                    color = extendedColors.textPrimary,
                                     fontSize = 16.sp
                                 )
                             }
 
-                            // 5dp Minimal Modern Progress Bar
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(5.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF1A1D24))
+                                    .background(extendedColors.pillBackground)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxHeight()
                                         .fillMaxWidth((animatedPercentage / 100f).coerceIn(0.02f, 1f))
                                         .clip(CircleShape)
-                                        .background(Color(0xFF4F46E5))
+                                        .background(ElectricIndigo)
                                 )
                             }
 
-                            // Subdued Metadata & Capacity Info
                             Text(
                                 text = "${uiState.dayCapacityHoursText} • ${uiState.dayCapacityStatusText}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFF64748B),
+                                color = TextMutedSlate,
                                 fontSize = 11.sp
                             )
                         }
@@ -475,14 +421,13 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Sync Cal Pill
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable(enabled = !uiState.isSyncingCalendar) { requestCalendarPermission() },
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF13151B),
-                            border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.05f))
+                            color = extendedColors.surface,
+                            border = BorderStroke(0.5.dp, extendedColors.divider)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -493,13 +438,13 @@ fun HomeScreen(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(12.dp),
                                         strokeWidth = 2.dp,
-                                        color = Color(0xFF4F46E5)
+                                        color = ElectricIndigo
                                     )
                                 } else {
                                     Icon(
                                         imageVector = Icons.Default.Sync,
                                         contentDescription = "Sync Cal",
-                                        tint = Color(0xFF4F46E5),
+                                        tint = ElectricIndigo,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }
@@ -507,21 +452,20 @@ fun HomeScreen(
                                     text = if (uiState.isSyncingCalendar) "Syncing..." else "Sync Cal",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color(0xFFF8FAFC),
+                                    color = extendedColors.textPrimary,
                                     fontSize = 12.sp
                                 )
                             }
                         }
 
-                        // Shift Day Dropdown Pill
                         Box {
                             Surface(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable { showShiftMenu = true },
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF13151B),
-                                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.05f))
+                                color = extendedColors.surface,
+                                border = BorderStroke(0.5.dp, extendedColors.divider)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -531,14 +475,14 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Default.Schedule,
                                         contentDescription = "Shift",
-                                        tint = Color(0xFF94A3B8),
+                                        tint = TextMutedSlate,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = "+30m Shift ▾",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFF94A3B8),
+                                        color = TextMutedSlate,
                                         fontSize = 12.sp
                                     )
                                 }
@@ -547,20 +491,22 @@ fun HomeScreen(
                             DropdownMenu(
                                 expanded = showShiftMenu,
                                 onDismissRequest = { showShiftMenu = false },
-                                modifier = Modifier.background(Color(0xFF13151B))
+                                modifier = Modifier.background(extendedColors.surface)
                             ) {
                                 DropdownMenuItem(
                                     text = {
                                         Text(
                                             text = "+30 Minutes",
                                             fontWeight = FontWeight.Medium,
-                                            color = Color(0xFFF8FAFC),
+                                            color = extendedColors.textPrimary,
                                             fontSize = 13.sp
                                         )
                                     },
                                     onClick = {
                                         showShiftMenu = false
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        if (uiState.soundAndHapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
                                         viewModel.shiftDay(30)
                                     }
                                 )
@@ -569,13 +515,15 @@ fun HomeScreen(
                                         Text(
                                             text = "+1 Hour",
                                             fontWeight = FontWeight.Medium,
-                                            color = Color(0xFFF8FAFC),
+                                            color = extendedColors.textPrimary,
                                             fontSize = 13.sp
                                         )
                                     },
                                     onClick = {
                                         showShiftMenu = false
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        if (uiState.soundAndHapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        }
                                         viewModel.shiftDay(60)
                                     }
                                 )
@@ -585,7 +533,7 @@ fun HomeScreen(
                 }
             }
 
-            // ── Pinned All-Day Events (Single-line Compact Pill) ───────────
+            // ── Pinned All-Day / Multi-Hour Events Banner ([📌 All-Day: Event Title]) ──
             if (uiState.pinnedAllDayBlocks.isNotEmpty()) {
                 item(key = "pinned_all_day_chips") {
                     Column(
@@ -599,10 +547,10 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedTimeBlockForDetails = block },
+                                    .clickable { editingTimeBlock = block },
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFF13151B),
-                                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.05f))
+                                color = extendedColors.surface,
+                                border = BorderStroke(0.5.dp, extendedColors.divider)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -616,14 +564,14 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Default.CalendarMonth,
                                         contentDescription = null,
-                                        tint = Color(0xFF38BDF8),
+                                        tint = CleanCyan,
                                         modifier = Modifier.size(14.dp)
                                     )
                                     Text(
                                         text = "All-Day: ${block.title}",
                                         style = MaterialTheme.typography.bodySmall,
                                         fontWeight = FontWeight.Medium,
-                                        color = Color(0xFFF8FAFC),
+                                        color = extendedColors.textPrimary,
                                         fontSize = 13.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -640,14 +588,18 @@ fun HomeScreen(
             if (uiState.showRolloverCard) {
                 item(key = "morning_rollover_card") {
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        com.habitlane.app.ui.components.MorningRolloverCard(
+                        MorningRolloverCard(
                             itemCount = uiState.yesterdayUnfinishedTasks.size,
                             onRollIntoToday = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (uiState.soundAndHapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
                                 viewModel.rollYesterdayTasksIntoToday()
                             },
                             onMoveToBacklog = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (uiState.soundAndHapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                }
                                 viewModel.moveYesterdayTasksToBacklog()
                             },
                             onDismiss = {
@@ -671,33 +623,36 @@ fun HomeScreen(
                         text = "TODAY'S FLOW",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF64748B),
+                        color = TextMutedSlate,
                         letterSpacing = 1.2.sp,
                         fontSize = 11.sp
                     )
                     Text(
                         text = "${uiState.timelineEntries.size} items",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF64748B),
+                        color = TextMutedSlate,
                         fontSize = 11.sp
                     )
                 }
             }
 
-            // ── Unified Chronological Day Stream (Borderless List Architecture) ──
+            // ── Calm Minimalist Empty State or Unified Chronological Stream ──
             if (uiState.timelineEntries.isEmpty()) {
                 item(key = "stream_empty") {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 48.dp),
+                            .padding(horizontal = 32.dp, vertical = 56.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No tasks or events scheduled today.\nTap + below to add a task or time block!",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF64748B),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            text = "Your lane is clear today. Tap + to add a task, time block, or sync your calendar.",
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = 14.sp,
+                                lineHeight = 22.sp
+                            ),
+                            color = TextMutedSlate,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -716,38 +671,107 @@ fun HomeScreen(
                 ) { entry ->
                     when (entry) {
                         is TimelineEntry.TaskEntry -> {
-                            TaskTimelineCard(
-                                task = entry.task,
-                                onToggle = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    soundManager.playCheckClick()
-                                    viewModel.toggleTask(entry.task)
+                            SwipeToDeleteRow(
+                                onDelete = {
+                                    val deleted = entry.task
+                                    viewModel.deleteTask(deleted)
+                                    scope.launch {
+                                        val res = snackbarHostState.showSnackbar(
+                                            message = "Deleted \"${deleted.title}\"",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (res == SnackbarResult.ActionPerformed) {
+                                            viewModel.restoreTask(deleted)
+                                        }
+                                    }
                                 }
-                            )
+                            ) {
+                                TaskTimelineCard(
+                                    task = entry.task,
+                                    onToggle = {
+                                        if (uiState.soundAndHapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            soundManager.playCheckClick()
+                                        }
+                                        viewModel.toggleTask(entry.task)
+                                    },
+                                    onClick = { editingTask = entry.task }
+                                )
+                            }
                         }
+
                         is TimelineEntry.BlockEntry -> {
-                            FixedBlockTimelineCard(
-                                timeBlock = entry.timeBlock,
-                                onClick = { selectedTimeBlockForDetails = entry.timeBlock }
-                            )
-                        }
-                        is TimelineEntry.RoutineEntry -> {
-                            RoutineTimelineRow(
-                                routine = entry.routine,
-                                scheduledTimestamp = entry.scheduledTimestamp,
-                                onClick = { onRoutineClick(entry.routine) }
-                            )
-                        }
-                        is TimelineEntry.HabitEntry -> {
-                            HabitTimelineRow(
-                                habit = entry.habit,
-                                isCompleted = entry.isCompleted,
-                                onToggle = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    soundManager.playCheckClick()
-                                    viewModel.toggleHabit(entry.habit)
+                            SwipeToDeleteRow(
+                                onDelete = {
+                                    val deleted = entry.timeBlock
+                                    viewModel.deleteTimeBlock(deleted)
+                                    scope.launch {
+                                        val res = snackbarHostState.showSnackbar(
+                                            message = "Deleted \"${deleted.title}\"",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (res == SnackbarResult.ActionPerformed) {
+                                            viewModel.restoreTimeBlock(deleted)
+                                        }
+                                    }
                                 }
-                            )
+                            ) {
+                                FixedBlockTimelineCard(
+                                    timeBlock = entry.timeBlock,
+                                    onClick = { editingTimeBlock = entry.timeBlock }
+                                )
+                            }
+                        }
+
+                        is TimelineEntry.RoutineEntry -> {
+                            SwipeToDeleteRow(
+                                onDelete = {
+                                    viewModel.deleteRoutine(entry.routine.routineIdLong)
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Routine \"${entry.routine.title}\" removed")
+                                    }
+                                }
+                            ) {
+                                RoutineTimelineRow(
+                                    routine = entry.routine,
+                                    scheduledTimestamp = entry.scheduledTimestamp,
+                                    onClick = { onRoutineClick(entry.routine) }
+                                )
+                            }
+                        }
+
+                        is TimelineEntry.HabitEntry -> {
+                            SwipeToDeleteRow(
+                                onDelete = {
+                                    val deleted = entry.habit
+                                    viewModel.deleteHabit(deleted)
+                                    scope.launch {
+                                        val res = snackbarHostState.showSnackbar(
+                                            message = "Deleted \"${deleted.title}\"",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (res == SnackbarResult.ActionPerformed) {
+                                            viewModel.restoreHabit(deleted)
+                                        }
+                                    }
+                                }
+                            ) {
+                                HabitTimelineRow(
+                                    habit = entry.habit,
+                                    isCompleted = entry.isCompleted,
+                                    onToggle = {
+                                        if (uiState.soundAndHapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            soundManager.playCheckClick()
+                                        }
+                                        viewModel.toggleHabit(entry.habit)
+                                    },
+                                    onClick = { editingHabit = entry.habit }
+                                )
+                            }
                         }
                     }
                 }
@@ -799,73 +823,7 @@ fun HomeScreen(
             )
         }
 
-        // Time Block Detail / Delete Dialog
-        if (selectedTimeBlockForDetails != null) {
-            val block = selectedTimeBlockForDetails!!
-            AlertDialog(
-                onDismissRequest = { selectedTimeBlockForDetails = null },
-                containerColor = Color(0xFF13151B),
-                shape = RoundedCornerShape(20.dp),
-                title = {
-                    Text(
-                        text = block.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFF8FAFC)
-                    )
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Category: ${block.category}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF818CF8)
-                        )
-                        Text(
-                            text = if (block.isLocalOnly) {
-                                "Would you like to delete this personal time block from your schedule?"
-                            } else {
-                                "This is a synced external Google Calendar event."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
-                        )
-                    }
-                },
-                confirmButton = {
-                    if (block.isLocalOnly) {
-                        Button(
-                            onClick = {
-                                viewModel.deleteTimeBlockById(block.id)
-                                selectedTimeBlockForDetails = null
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF43F5E)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Delete Block", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        }
-                    } else {
-                        Button(
-                            onClick = { selectedTimeBlockForDetails = null },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Close", color = Color.White, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                },
-                dismissButton = {
-                    if (block.isLocalOnly) {
-                        TextButton(onClick = { selectedTimeBlockForDetails = null }) {
-                            Text("Cancel", color = Color(0xFF94A3B8))
-                        }
-                    }
-                }
-            )
-        }
-
-        // Google-Grade Quick Add Task Modal Bottom Sheet
+        // Quick Add Task Modal Bottom Sheet
         if (showAddTaskSheet) {
             GoogleQuickAddSheet(
                 onDismiss = { showAddTaskSheet = false },

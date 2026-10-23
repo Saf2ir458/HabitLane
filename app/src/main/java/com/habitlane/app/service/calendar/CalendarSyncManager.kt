@@ -84,21 +84,22 @@ class CalendarSyncManager(
                     val colorCol = c.getColumnIndex(CalendarContract.Instances.DISPLAY_COLOR)
 
                     while (c.moveToNext()) {
-                        val title = if (titleCol != -1) c.getString(titleCol) ?: "Calendar Event" else "Calendar Event"
+                        val rawTitle = if (titleCol != -1) c.getString(titleCol) ?: "Calendar Event" else "Calendar Event"
+                        val title = rawTitle.trim().ifBlank { "Calendar Event" }
                         val begin = if (beginCol != -1) c.getLong(beginCol) else startOfDay
-                        val end = if (endCol != -1) c.getLong(endCol) else begin + 30 * 60 * 1000
+                        val end = if (endCol != -1) c.getLong(endCol) else begin + 30 * 60 * 1000L
                         val isAllDay = if (allDayCol != -1) c.getInt(allDayCol) == 1 else false
                         val colorInt = if (colorCol != -1 && !c.isNull(colorCol)) c.getInt(colorCol) else null
 
                         val colorHex = if (colorInt != null) {
                             String.format("#%06X", 0xFFFFFF and colorInt)
                         } else {
-                            "#06B6D4" // Electric Cyan default for calendar events
+                            "#38BDF8" // Clean Cyan default for synced calendar events
                         }
 
-                        // Constrain within active day bounds
-                        val eventStart = maxOf(begin, startOfDay)
-                        val eventEnd = minOf(end, endOfDay)
+                        val eventStart = if (isAllDay) startOfDay else maxOf(begin, startOfDay)
+                        val eventEnd = if (isAllDay) endOfDay else minOf(end, endOfDay)
+                        val durationMinutes = (eventEnd - eventStart) / 60_000L
 
                         if (eventEnd > eventStart) {
                             events.add(
@@ -107,8 +108,9 @@ class CalendarSyncManager(
                                     title = title,
                                     startTimestamp = eventStart,
                                     endTimestamp = eventEnd,
-                                    isLocalOnly = false, // STRICT SAFETY: mapped as external calendar event
-                                    colorHex = colorHex
+                                    isLocalOnly = false,
+                                    colorHex = colorHex,
+                                    category = if (isAllDay || durationMinutes >= 240L) "All-Day" else "Google Cal"
                                 )
                             )
                         }
@@ -132,7 +134,7 @@ class CalendarSyncManager(
      * 2. Clears existing external blocks for the day (`isLocalOnly = false`).
      * 3. Inserts the updated external blocks.
      *
-     * In-app local blocks (`isLocalOnly = true`, e.g. "Play chess") are preserved and never altered.
+     * In-app local blocks (`isLocalOnly = true`) are preserved and never altered.
      */
     suspend fun syncTodayCalendarEvents(date: LocalDate = LocalDate.now()): Result<Int> =
         withContext(Dispatchers.IO) {

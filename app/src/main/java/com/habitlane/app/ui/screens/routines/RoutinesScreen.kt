@@ -1,14 +1,5 @@
 package com.habitlane.app.ui.screens.routines
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import com.habitlane.app.ui.util.SoundManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Repeat
@@ -42,15 +32,17 @@ import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,24 +52,36 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.habitlane.app.data.local.entity.FrequencyType
 import com.habitlane.app.data.local.entity.Habit
+import com.habitlane.app.ui.components.EditHabitSheet
 import com.habitlane.app.ui.components.GoogleTasksCheckbox
 import com.habitlane.app.ui.components.RoutineCard
 import com.habitlane.app.ui.components.RoutineItemData
+import com.habitlane.app.ui.components.SwipeToDeleteRow
+import com.habitlane.app.ui.theme.CleanCyan
+import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
-import com.habitlane.app.ui.theme.LuxuryCardBrush
 import com.habitlane.app.ui.theme.SectionHeaderStyle
+import com.habitlane.app.ui.theme.TextMutedSlate
+import com.habitlane.app.ui.theme.VividEmerald
+import com.habitlane.app.ui.util.SoundManager
+import kotlinx.coroutines.launch
 
 @Composable
 fun RoutinesScreen(
@@ -87,48 +91,36 @@ fun RoutinesScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val extendedColors = HabitLaneTheme.extendedColors
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val soundManager = remember { SoundManager.getInstance(context) }
 
     var showCreateRoutineDialog by remember { mutableStateOf(false) }
     var showCreateHabitDialog by remember { mutableStateOf(false) }
-    var habitToDelete by remember { mutableStateOf<Habit?>(null) }
+    var editingHabit by remember { mutableStateOf<Habit?>(null) }
 
-    // Habit Deletion Confirmation Dialog
-    if (habitToDelete != null) {
-        AlertDialog(
-            onDismissRequest = { habitToDelete = null },
-            containerColor = Color(0xFF212325),
-            title = {
-                Text(
-                    text = "Delete Habit?",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFE3E3E3)
-                )
+    editingHabit?.let { habit ->
+        EditHabitSheet(
+            habit = habit,
+            onDismiss = { editingHabit = null },
+            onSave = { updated ->
+                viewModel.updateHabit(updated)
+                editingHabit = null
             },
-            text = {
-                Text(
-                    text = "Are you sure you want to delete '${habitToDelete?.title}'? Your streak history will be erased.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF9AA0A6)
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        habitToDelete?.let { viewModel.deleteHabit(it.id) }
-                        habitToDelete = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF28B82))
-                ) {
-                    Text("Delete", color = Color(0xFF101214), fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { habitToDelete = null }) {
-                    Text("Cancel", color = Color(0xFF9AA0A6))
+            onDelete = { toDelete ->
+                editingHabit = null
+                viewModel.deleteHabit(toDelete.id)
+                scope.launch {
+                    val res = snackbarHostState.showSnackbar(
+                        message = "Deleted \"${toDelete.title}\"",
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Short
+                    )
+                    if (res == SnackbarResult.ActionPerformed) {
+                        viewModel.restoreHabit(toDelete)
+                    }
                 }
             }
         )
@@ -156,7 +148,8 @@ fun RoutinesScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color(0xFF101214),
+        containerColor = extendedColors.canvas,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
@@ -166,12 +159,12 @@ fun RoutinesScreen(
                         showCreateHabitDialog = true
                     }
                 },
-                containerColor = Color(0xFF8AB4F8),
-                contentColor = Color(0xFF101214),
+                containerColor = ElectricIndigo,
+                contentColor = Color.White,
                 shape = CircleShape,
                 modifier = Modifier
-                    .padding(bottom = 80.dp)
-                    .shadow(elevation = 6.dp, shape = CircleShape)
+                    .padding(bottom = 88.dp)
+                    .shadow(elevation = 8.dp, shape = CircleShape)
             ) {
                 Icon(Icons.Default.Add, contentDescription = "Add Item")
             }
@@ -181,26 +174,25 @@ fun RoutinesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 16.dp, top = 20.dp, end = 16.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Screen Header
             item {
                 Column {
                     Text(
                         text = "Routines & Habits",
                         style = MaterialTheme.typography.headlineMedium.copy(
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 26.sp,
+                            fontSize = 24.sp,
                             letterSpacing = (-0.5).sp
                         ),
-                        color = Color(0xFFE3E3E3)
+                        color = extendedColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Build recurring systems and positive daily rituals.",
+                        text = "Build recurring systems and positive daily rituals",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF9AA0A6)
+                        color = TextMutedSlate
                     )
                 }
             }
@@ -208,23 +200,23 @@ fun RoutinesScreen(
             // Segmented Top Tab Control [Routines] [Habits]
             item {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF1A1C1E),
+                    shape = RoundedCornerShape(14.dp),
+                    color = extendedColors.surface,
+                    border = BorderStroke(0.5.dp, extendedColors.divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier.padding(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        // Routines Tab
                         val isRoutinesActive = uiState.selectedTab == RoutinesTab.ROUTINES
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { viewModel.selectTab(RoutinesTab.ROUTINES) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isRoutinesActive) Color(0xFF8AB4F8) else Color.Transparent
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isRoutinesActive) ElectricIndigo else Color.Transparent
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 10.dp),
@@ -237,30 +229,28 @@ fun RoutinesScreen(
                                     Icon(
                                         imageVector = Icons.Default.Repeat,
                                         contentDescription = null,
-                                        tint = if (isRoutinesActive) Color(0xFF101214) else Color(0xFF5F6368),
-                                        modifier = Modifier.size(16.dp)
+                                        tint = if (isRoutinesActive) Color.White else TextMutedSlate,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Routines",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (isRoutinesActive) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (isRoutinesActive) Color(0xFF101214) else Color(0xFF9AA0A6),
-                                        fontSize = 12.sp,
-                                        letterSpacing = 0.sp
+                                        color = if (isRoutinesActive) Color.White else TextMutedSlate,
+                                        fontSize = 12.sp
                                     )
                                 }
                             }
                         }
 
-                        // Habits Tab
                         val isHabitsActive = uiState.selectedTab == RoutinesTab.HABITS_AND_MEDS
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { viewModel.selectTab(RoutinesTab.HABITS_AND_MEDS) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isHabitsActive) Color(0xFF8AB4F8) else Color.Transparent
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isHabitsActive) ElectricIndigo else Color.Transparent
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 10.dp),
@@ -273,16 +263,15 @@ fun RoutinesScreen(
                                     Icon(
                                         imageVector = Icons.Default.LocalFireDepartment,
                                         contentDescription = null,
-                                        tint = if (isHabitsActive) Color(0xFF101214) else Color(0xFF5F6368),
-                                        modifier = Modifier.size(16.dp)
+                                        tint = if (isHabitsActive) Color.White else TextMutedSlate,
+                                        modifier = Modifier.size(15.dp)
                                     )
                                     Text(
                                         text = "Habits",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = if (isHabitsActive) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (isHabitsActive) Color(0xFF101214) else Color(0xFF9AA0A6),
-                                        fontSize = 12.sp,
-                                        letterSpacing = 0.sp
+                                        color = if (isHabitsActive) Color.White else TextMutedSlate,
+                                        fontSize = 12.sp
                                     )
                                 }
                             }
@@ -293,7 +282,6 @@ fun RoutinesScreen(
 
             // TAB 1: Routines Content
             if (uiState.selectedTab == RoutinesTab.ROUTINES) {
-                // Category Filter Pills
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val categories = listOf("All", "Morning", "Study", "Workout", "Night", "Custom")
@@ -304,15 +292,15 @@ fun RoutinesScreen(
                                     .clip(CircleShape)
                                     .clickable { viewModel.selectCategory(category) },
                                 shape = CircleShape,
-                                color = if (isSelected) Color(0xFF8AB4F8) else Color(0xFF1A1C1E)
+                                color = if (isSelected) ElectricIndigo else extendedColors.surface,
+                                border = BorderStroke(0.5.dp, if (isSelected) ElectricIndigo else extendedColors.divider)
                             ) {
                                 Text(
                                     text = category,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) Color(0xFF101214) else Color(0xFF9AA0A6),
+                                    color = if (isSelected) Color.White else TextMutedSlate,
                                     fontSize = 12.sp,
-                                    letterSpacing = 0.sp,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
@@ -320,11 +308,10 @@ fun RoutinesScreen(
                     }
                 }
 
-                // Routines List
                 if (uiState.routines.isEmpty()) {
                     item {
                         EmptyCard(
-                            message = "No routines found. Tap + to create one!",
+                            message = "No routines yet. Tap + to create your first routine!",
                             actionText = "Create Routine",
                             onClick = { showCreateRoutineDialog = true }
                         )
@@ -335,17 +322,25 @@ fun RoutinesScreen(
                         key = { it.id },
                         contentType = { "routine_card" }
                     ) { routine ->
-                        RoutineCard(
-                            routine = routine,
-                            onStepClick = { onRoutineClick(routine) }
-                        )
+                        SwipeToDeleteRow(
+                            onDelete = {
+                                viewModel.deleteRoutine(routine.routineIdLong)
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Routine \"${routine.title}\" deleted")
+                                }
+                            }
+                        ) {
+                            RoutineCard(
+                                routine = routine,
+                                onStepClick = { onRoutineClick(routine) }
+                            )
+                        }
                     }
                 }
             }
 
             // TAB 2: Habits Content
             if (uiState.selectedTab == RoutinesTab.HABITS_AND_MEDS) {
-                // Section: Daily Habit Streaks
                 item {
                     Row(
                         modifier = Modifier
@@ -355,13 +350,13 @@ fun RoutinesScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Habits & streaks",
+                            text = "HABITS & STREAKS",
                             style = SectionHeaderStyle
                         )
                         Text(
                             text = "${uiState.habits.size} tracked",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF9AA0A6)
+                            color = TextMutedSlate
                         )
                     }
                 }
@@ -380,24 +375,40 @@ fun RoutinesScreen(
                         key = { it.habit.id },
                         contentType = { "habit_card" }
                     ) { habitItem ->
-                        HabitStreakCard(
-                            item = habitItem,
-                            onToggle = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                soundManager.playCheckClick()
-                                viewModel.toggleHabit(habitItem.habit.id)
-                            },
-                            onDelete = { habitToDelete = habitItem.habit }
-                        )
+                        SwipeToDeleteRow(
+                            onDelete = {
+                                val deleted = habitItem.habit
+                                viewModel.deleteHabit(deleted.id)
+                                scope.launch {
+                                    val res = snackbarHostState.showSnackbar(
+                                        message = "Deleted \"${deleted.title}\"",
+                                        actionLabel = "Undo",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (res == SnackbarResult.ActionPerformed) {
+                                        viewModel.restoreHabit(deleted)
+                                    }
+                                }
+                            }
+                        ) {
+                            HabitStreakCard(
+                                item = habitItem,
+                                onToggle = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    soundManager.playCheckClick()
+                                    viewModel.toggleHabit(habitItem.habit.id)
+                                },
+                                onClick = { editingHabit = habitItem.habit }
+                            )
+                        }
                     }
                 }
 
-                // Section: Pills & Care Protocols
                 if (uiState.pillsAndSupplements.isNotEmpty()) {
                     item {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Meds & wellness",
+                            text = "MEDS & WELLNESS",
                             style = SectionHeaderStyle
                         )
                     }
@@ -409,7 +420,7 @@ fun RoutinesScreen(
                     ) { item ->
                         CareItemCard(
                             item = item,
-                            accentColor = Color(0xFF78D9EC),
+                            accentColor = CleanCyan,
                             onToggle = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 soundManager.playCheckClick()
@@ -427,134 +438,105 @@ fun RoutinesScreen(
 private fun HabitStreakCard(
     item: HabitDisplayItem,
     onToggle: () -> Unit,
-    onDelete: () -> Unit
+    onClick: () -> Unit
 ) {
+    val extendedColors = HabitLaneTheme.extendedColors
     val habit = item.habit
 
-    Card(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = Color(0xFF81C995))
-            ) { onToggle() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1C1E)),
-        border = null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                indication = ripple(color = VividEmerald)
+            ) { onClick() }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(13.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Google Tasks Style Checkbox
             GoogleTasksCheckbox(
                 checked = item.isCompletedToday,
                 onCheckedChange = onToggle,
-                checkedColor = Color(0xFF81C995)
+                checkedColor = VividEmerald
             )
 
-            // Title & Frequency
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = habit.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (item.isCompletedToday) Color(0xFF5F6368) else Color(0xFFE3E3E3),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = if (item.isCompletedToday) TextMutedSlate else extendedColors.textPrimary,
                     textDecoration = if (item.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None
                 )
-                Spacer(modifier = Modifier.height(3.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(0xFF2B2D30)
-                    ) {
-                        Text(
-                            text = habit.frequency,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF9AA0A6),
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
-                    if (habit.bestStreak > 0) {
-                        Text(
-                            text = "Best: ${habit.bestStreak}d",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF5F6368),
-                            fontSize = 11.sp
-                        )
-                    }
-                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${habit.frequency} • Best: ${habit.bestStreak}d",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontSize = 12.sp,
+                        color = TextMutedSlate
+                    )
+                )
             }
 
-            // Streak Badge Pill
             Surface(
-                shape = CircleShape,
-                color = Color(0xFFFDD663).copy(alpha = 0.15f)
+                shape = RoundedCornerShape(6.dp),
+                color = if (item.isCompletedToday) VividEmerald.copy(alpha = 0.14f) else extendedColors.pillBackground
             ) {
                 Text(
                     text = item.formattedStreak,
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFFDD663),
+                    fontWeight = FontWeight.Medium,
+                    color = if (item.isCompletedToday) VividEmerald else TextMutedSlate,
                     fontSize = 11.sp,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                )
-            }
-
-            // Delete Action
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete Habit",
-                    tint = Color(0xFF5F6368),
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
         }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 38.dp),
+            thickness = 0.5.dp,
+            color = extendedColors.divider
+        )
     }
 }
 
 @Composable
 private fun EmptyCard(message: String, actionText: String, onClick: () -> Unit) {
-    Card(
+    val extendedColors = HabitLaneTheme.extendedColors
+    Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1C1E)),
-        border = null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        color = extendedColors.surface,
+        border = BorderStroke(0.5.dp, extendedColors.divider)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
                 text = message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF9AA0A6)
+                color = TextMutedSlate
             )
             Button(
                 onClick = onClick,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF8AB4F8),
-                    contentColor = Color(0xFF101214)
+                    containerColor = ElectricIndigo,
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(10.dp)
             ) {
-                Text(actionText, color = Color(0xFF101214), fontWeight = FontWeight.SemiBold)
+                Text(actionText, color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -565,23 +547,24 @@ private fun CreateRoutineDialog(
     onDismiss: () -> Unit,
     onConfirm: (title: String, category: String, color: String, icon: String, days: String) -> Unit
 ) {
+    val extendedColors = HabitLaneTheme.extendedColors
     var title by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Morning") }
-    var selectedColor by remember { mutableStateOf("#8AB4F8") }
-    var targetDays by remember { mutableStateOf("Mon,Tue,Wed,Thu,Fri,Sat,Sun") }
+    var selectedColor by remember { mutableStateOf("#4F46E5") }
+    val targetDays = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
 
     val categories = listOf("Morning", "Study", "Workout", "Night", "Custom")
-    val colors = listOf("#8AB4F8", "#81C995", "#78D9EC", "#FDD663", "#F28B82", "#A78BFA")
+    val colors = listOf("#4F46E5", "#10B981", "#38BDF8", "#F59E0B", "#F43F5E")
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF212325),
+        containerColor = extendedColors.surface,
         title = {
             Text(
                 text = "Create Routine",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFE3E3E3)
+                color = extendedColors.textPrimary
             )
         },
         text = {
@@ -589,32 +572,32 @@ private fun CreateRoutineDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    placeholder = { Text("Routine Title (e.g. Evening Reset)", color = Color(0xFF9AA0A6)) },
+                    placeholder = { Text("Routine Title (e.g. Evening Reset)", color = TextMutedSlate) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color(0xFFE3E3E3),
-                        unfocusedTextColor = Color(0xFFE3E3E3),
-                        focusedBorderColor = Color(0xFF8AB4F8),
-                        unfocusedBorderColor = Color(0xFF2B2D30),
-                        focusedContainerColor = Color(0xFF1A1C1E),
-                        unfocusedContainerColor = Color(0xFF1A1C1E)
+                        focusedTextColor = extendedColors.textPrimary,
+                        unfocusedTextColor = extendedColors.textPrimary,
+                        focusedBorderColor = ElectricIndigo,
+                        unfocusedBorderColor = extendedColors.divider,
+                        focusedContainerColor = extendedColors.pillBackground,
+                        unfocusedContainerColor = extendedColors.pillBackground
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Category:", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA0A6))
+                Text("Category", style = MaterialTheme.typography.labelSmall, color = TextMutedSlate)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(categories) { cat ->
                         val isSelected = selectedCategory == cat
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) Color(0xFF8AB4F8) else Color(0xFF1A1C1E),
+                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
                             modifier = Modifier.clickable { selectedCategory = cat }
                         ) {
                             Text(
                                 text = cat,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) Color(0xFF101214) else Color(0xFF9AA0A6),
+                                color = if (isSelected) Color.White else TextMutedSlate,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
@@ -622,7 +605,7 @@ private fun CreateRoutineDialog(
                     }
                 }
 
-                Text("Accent Color:", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA0A6))
+                Text("Accent Color", style = MaterialTheme.typography.labelSmall, color = TextMutedSlate)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     colors.forEach { hex ->
                         val color = Color(android.graphics.Color.parseColor(hex))
@@ -640,7 +623,7 @@ private fun CreateRoutineDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             if (isSelected) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -657,16 +640,16 @@ private fun CreateRoutineDialog(
                 },
                 enabled = title.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF8AB4F8),
-                    contentColor = Color(0xFF101214)
+                    containerColor = ElectricIndigo,
+                    contentColor = Color.White
                 )
             ) {
-                Text("Create Routine", color = Color(0xFF101214), fontWeight = FontWeight.SemiBold)
+                Text("Create Routine", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color(0xFF9AA0A6))
+                Text("Cancel", color = TextMutedSlate)
             }
         }
     )
@@ -677,22 +660,23 @@ private fun CreateHabitDialog(
     onDismiss: () -> Unit,
     onConfirm: (title: String, frequency: String, color: String, icon: String) -> Unit
 ) {
+    val extendedColors = HabitLaneTheme.extendedColors
     var title by remember { mutableStateOf("") }
     var selectedFrequency by remember { mutableStateOf("DAILY") }
-    var selectedColor by remember { mutableStateOf("#81C995") }
+    var selectedColor by remember { mutableStateOf("#10B981") }
 
     val frequencies = listOf("DAILY", "WEEKLY")
-    val colors = listOf("#81C995", "#78D9EC", "#8AB4F8", "#FDD663", "#F28B82")
+    val colors = listOf("#10B981", "#4F46E5", "#38BDF8", "#F59E0B", "#F43F5E")
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF212325),
+        containerColor = extendedColors.surface,
         title = {
             Text(
                 text = "Create Habit",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFE3E3E3)
+                color = extendedColors.textPrimary
             )
         },
         text = {
@@ -700,32 +684,32 @@ private fun CreateHabitDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    placeholder = { Text("Habit Title (e.g. 10m Meditation)", color = Color(0xFF9AA0A6)) },
+                    placeholder = { Text("Habit Title (e.g. 10m Meditation)", color = TextMutedSlate) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color(0xFFE3E3E3),
-                        unfocusedTextColor = Color(0xFFE3E3E3),
-                        focusedBorderColor = Color(0xFF81C995),
-                        unfocusedBorderColor = Color(0xFF2B2D30),
-                        focusedContainerColor = Color(0xFF1A1C1E),
-                        unfocusedContainerColor = Color(0xFF1A1C1E)
+                        focusedTextColor = extendedColors.textPrimary,
+                        unfocusedTextColor = extendedColors.textPrimary,
+                        focusedBorderColor = ElectricIndigo,
+                        unfocusedBorderColor = extendedColors.divider,
+                        focusedContainerColor = extendedColors.pillBackground,
+                        unfocusedContainerColor = extendedColors.pillBackground
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Frequency:", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA0A6))
+                Text("Frequency", style = MaterialTheme.typography.labelSmall, color = TextMutedSlate)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     frequencies.forEach { freq ->
                         val isSelected = selectedFrequency == freq
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) Color(0xFF81C995).copy(alpha = 0.25f) else Color(0xFF1A1C1E),
+                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
                             modifier = Modifier.clickable { selectedFrequency = freq }
                         ) {
                             Text(
                                 text = freq,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) Color(0xFF81C995) else Color(0xFF9AA0A6),
+                                color = if (isSelected) Color.White else TextMutedSlate,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
@@ -733,7 +717,7 @@ private fun CreateHabitDialog(
                     }
                 }
 
-                Text("Color:", style = MaterialTheme.typography.labelSmall, color = Color(0xFF9AA0A6))
+                Text("Color", style = MaterialTheme.typography.labelSmall, color = TextMutedSlate)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     colors.forEach { hex ->
                         val color = Color(android.graphics.Color.parseColor(hex))
@@ -751,7 +735,7 @@ private fun CreateHabitDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             if (isSelected) {
-                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                             }
                         }
                     }
@@ -767,16 +751,16 @@ private fun CreateHabitDialog(
                 },
                 enabled = title.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF81C995),
-                    contentColor = Color(0xFF101214)
+                    containerColor = ElectricIndigo,
+                    contentColor = Color.White
                 )
             ) {
-                Text("Create Habit", color = Color(0xFF101214), fontWeight = FontWeight.SemiBold)
+                Text("Create Habit", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color(0xFF9AA0A6))
+                Text("Cancel", color = TextMutedSlate)
             }
         }
     )
@@ -789,61 +773,62 @@ fun CareItemCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val extendedColors = HabitLaneTheme.extendedColors
     val protocol = item.protocol
 
-    Card(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = accentColor)
-            ) { onToggle() },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF1A1C1E)),
-        border = null,
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) { onToggle() }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(13.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accentColor.copy(alpha = 0.15f)),
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(accentColor.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (protocol.frequencyType == com.habitlane.app.data.local.entity.FrequencyType.DAILY)
+                        imageVector = if (protocol.frequencyType == FrequencyType.DAILY)
                             Icons.Default.Medication else Icons.Default.WaterDrop,
                         contentDescription = null,
                         tint = accentColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                 }
 
                 Column {
                     Text(
                         text = protocol.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (item.isCompletedToday) Color(0xFF5F6368) else Color(0xFFE3E3E3),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = if (item.isCompletedToday) TextMutedSlate else extendedColors.textPrimary,
                         textDecoration = if (item.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (!protocol.dosageOrInstructions.isNullOrBlank()) protocol.dosageOrInstructions else item.nextDueDateString,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF9AA0A6),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            color = TextMutedSlate
+                        ),
                         maxLines = 1
                     )
                 }
@@ -855,5 +840,11 @@ fun CareItemCard(
                 checkedColor = accentColor
             )
         }
+
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 38.dp),
+            thickness = 0.5.dp,
+            color = extendedColors.divider
+        )
     }
 }

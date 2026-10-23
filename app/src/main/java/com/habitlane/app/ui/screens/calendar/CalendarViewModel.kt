@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -40,7 +41,7 @@ sealed interface AgendaItem {
         override val id: Long = timeBlock.id
         override val title: String = timeBlock.title
         override val timestamp: Long = timeBlock.startTimestamp
-        override val durationText: String = "${((timeBlock.endTimestamp - timeBlock.startTimestamp) / 60000)}m"
+        override val durationText: String = "${((timeBlock.endTimestamp - timeBlock.startTimestamp) / 60000).coerceAtLeast(1)}m"
         override val colorHex: String = timeBlock.colorHex
     }
 
@@ -49,7 +50,7 @@ sealed interface AgendaItem {
         override val title: String = task.title
         override val timestamp: Long = task.scheduledTime ?: 0L
         override val durationText: String = "${task.durationMinutes}m"
-        override val colorHex: String = "#6366F1"
+        override val colorHex: String = "#4F46E5"
     }
 }
 
@@ -59,6 +60,7 @@ data class CalendarUiState(
     val selectedDate: LocalDate = LocalDate.now(),
     val agendaItems: List<AgendaItem> = emptyList(),
     val pinnedAllDayBlocks: List<TimeBlock> = emptyList(),
+    val datesWithEvents: Set<LocalDate> = emptySet(),
     val isSyncing: Boolean = false,
     val syncStatus: String? = null
 )
@@ -89,10 +91,26 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         val endOfDay = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
 
         combine(
-            timeBlockRepository.getTimeBlocksInRangeFlow(startOfDay, endOfDay),
+            db.timeBlockDao().getAllTimeBlocksFlow(),
             taskRepository.getAllTasksFlow()
-        ) { blocks, tasks ->
-            val (pinnedBlocks, normalBlocks) = blocks.partition { block ->
+        ) { allBlocks, allTasks ->
+            val datesSet = mutableSetOf<LocalDate>()
+            allBlocks.forEach { block ->
+                val blockDate = Instant.ofEpochMilli(block.startTimestamp).atZone(zoneId).toLocalDate()
+                datesSet.add(blockDate)
+            }
+            allTasks.forEach { task ->
+                task.scheduledTime?.let { ts ->
+                    val taskDate = Instant.ofEpochMilli(ts).atZone(zoneId).toLocalDate()
+                    datesSet.add(taskDate)
+                }
+            }
+
+            val dayBlocks = allBlocks.filter { block ->
+                block.startTimestamp <= endOfDay && block.endTimestamp >= startOfDay
+            }
+
+            val (pinnedBlocks, normalBlocks) = dayBlocks.partition { block ->
                 val durationMinutes = (block.endTimestamp - block.startTimestamp) / 60_000L
                 val hasTbd = block.title.contains("Time TBD", ignoreCase = true) || block.title.contains("TBD", ignoreCase = true)
                 val hasAllDay = block.title.contains("All-Day", ignoreCase = true) || block.title.contains("All Day", ignoreCase = true)
@@ -101,7 +119,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
 
             val items = mutableListOf<AgendaItem>()
             normalBlocks.forEach { items.add(AgendaItem.BlockItem(it)) }
-            tasks.filter { it.scheduledTime != null && it.scheduledTime in startOfDay..endOfDay }
+            allTasks.filter { it.scheduledTime != null && it.scheduledTime in startOfDay..endOfDay }
                 .forEach { items.add(AgendaItem.TaskScheduleItem(it)) }
 
             val sorted = items.sortedBy { it.timestamp }
@@ -110,6 +128,7 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
                 selectedDate = date,
                 agendaItems = sorted,
                 pinnedAllDayBlocks = pinnedBlocks,
+                datesWithEvents = datesSet,
                 isSyncing = syncing,
                 syncStatus = status
             )
@@ -151,11 +170,15 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
             val result = calendarSyncManager.syncTodayEvents(selectedDateFlow.value)
             isSyncingFlow.value = false
             syncStatusFlow.value = if (result.isSuccess) {
-                "Synced ${result.getOrNull() ?: 0} external events"
+                "Synced ${result.getOrNull() ?: 0} external events for ${selectedDateFlow.value}"
             } else {
                 result.exceptionOrNull()?.message ?: "Calendar sync failed"
             }
         }
+    }
+
+    fun clearSyncStatus() {
+        syncStatusFlow.value = null
     }
 
     fun addTimeBlock(
@@ -185,9 +208,51 @@ class CalendarViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun updateTimeBlock(updatedBlock: TimeBlock) {
+        viewModelScope.launch {
+            db.timeBlockDao().updateTimeBlock(updatedBlock)
+        }
+    }
+
+    fun deleteTimeBlock(timeBlock: TimeBlock) {
+        viewModelScope.launch {
+            timeBlockRepository.deleteTimeBlock(timeBlock)
+        }
+    }
+
     fun deleteTimeBlock(timeBlockId: Long) {
         viewModelScope.launch {
             timeBlockRepository.deleteTimeBlockById(timeBlockId)
+        }
+    }
+
+    fun restoreTimeBlock(timeBlock: TimeBlock) {
+        viewModelScope.launch {
+            timeBlockRepository.insertTimeBlock(timeBlock)
+        }
+    }
+
+    fun toggleTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.updateTask(task.copy(isCompleted = !task.isCompleted))
+        }
+    }
+
+    fun updateTask(updatedTask: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.updateTask(updatedTask)
+        }
+    }
+
+    fun deleteTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.deleteTask(task)
+        }
+    }
+
+    fun restoreTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.insertTask(task)
         }
     }
 }
