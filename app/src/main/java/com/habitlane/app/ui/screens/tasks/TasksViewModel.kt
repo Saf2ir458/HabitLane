@@ -152,10 +152,15 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         durationMinutes: Int,
         taskSetId: Long? = null,
         priority: Int = 2,
-        notes: String? = null
+        notes: String? = null,
+        date: LocalDate = LocalDate.now(),
+        hour: Int? = 9,
+        minute: Int? = 0
     ) {
         viewModelScope.launch {
-            val todayNineAm = LocalDateTime.of(LocalDate.now(), LocalTime.of(9, 0))
+            val targetHour = hour ?: 9
+            val targetMin = minute ?: 0
+            val targetTime = LocalDateTime.of(date, LocalTime.of(targetHour, targetMin))
                 .atZone(ZoneId.systemDefault())
                 .toInstant()
                 .toEpochMilli()
@@ -165,11 +170,11 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
                     durationMinutes = durationMinutes,
                     taskSetId = taskSetId,
                     priority = priority,
-                    scheduledTime = todayNineAm,
+                    scheduledTime = targetTime,
                     notes = notes
                 )
             )
-            scheduleDayUseCase(date = LocalDate.now())
+            scheduleDayUseCase(date = date)
         }
     }
 

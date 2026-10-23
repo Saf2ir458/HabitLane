@@ -165,6 +165,7 @@ fun EditTaskSheet(
     var notes by remember(task) { mutableStateOf(task.notes ?: "") }
     var durationMinutes by remember(task) { mutableIntStateOf(task.durationMinutes) }
     var priority by remember(task) { mutableIntStateOf(task.priority) }
+    var scheduledDate by remember(task) { mutableStateOf(existingDateTime?.toLocalDate() ?: LocalDate.now()) }
     var hasScheduledTime by remember(task) { mutableStateOf(task.scheduledTime != null) }
     var scheduledHour by remember(task) { mutableIntStateOf(existingDateTime?.hour ?: 9) }
     var scheduledMinute by remember(task) { mutableIntStateOf((existingDateTime?.minute ?: 0) / 15 * 15) }
@@ -258,6 +259,109 @@ fun EditTaskSheet(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Scheduled Date Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "DATE",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            color = TextMutedSlate
+                        )
+                    )
+                    val isToday = scheduledDate == LocalDate.now()
+                    val isTomorrow = scheduledDate == LocalDate.now().plusDays(1)
+                    val dateLabel = when {
+                        isToday -> "Today"
+                        isTomorrow -> "Tomorrow"
+                        else -> scheduledDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+                    }
+                    Text(
+                        text = dateLabel,
+                        color = ElectricIndigo,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isToday = scheduledDate == LocalDate.now()
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { scheduledDate = LocalDate.now() },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isToday) ElectricIndigo else extendedColors.pillBackground
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Today",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isToday) Color.White else TextMutedSlate
+                                )
+                            )
+                        }
+                    }
+
+                    val isTomorrow = scheduledDate == LocalDate.now().plusDays(1)
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { scheduledDate = LocalDate.now().plusDays(1) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isTomorrow) ElectricIndigo else extendedColors.pillBackground
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Tomorrow",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isTomorrow) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isTomorrow) Color.White else TextMutedSlate
+                                )
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = extendedColors.pillBackground
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { scheduledDate = scheduledDate.minusDays(1) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = "Prev Day", tint = TextMutedSlate, modifier = Modifier.size(16.dp))
+                            }
+                            Text(
+                                text = scheduledDate.format(DateTimeFormatter.ofPattern("MMM d")),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = extendedColors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                            IconButton(
+                                onClick = { scheduledDate = scheduledDate.plusDays(1) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "Next Day", tint = TextMutedSlate, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
 
             // Scheduled Time Controls
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -439,7 +543,7 @@ fun EditTaskSheet(
                 Button(
                     onClick = {
                         if (title.isNotBlank()) {
-                            val targetDate = existingDateTime?.toLocalDate() ?: LocalDate.now()
+                            val targetDate = scheduledDate
                             val newScheduledMillis = if (hasScheduledTime) {
                                 LocalDateTime.of(targetDate, LocalTime.of(scheduledHour, scheduledMinute))
                                     .atZone(zoneId)
@@ -494,6 +598,7 @@ fun EditTimeBlockSheet(
 
     var title by remember(timeBlock) { mutableStateOf(timeBlock.title) }
     var category by remember(timeBlock) { mutableStateOf(timeBlock.category) }
+    var blockDate by remember(timeBlock) { mutableStateOf(startDateTime.toLocalDate()) }
     var startHour by remember(timeBlock) { mutableIntStateOf(startDateTime.hour) }
     var startMinute by remember(timeBlock) { mutableIntStateOf(startDateTime.minute / 15 * 15) }
     var durationMinutes by remember(timeBlock) { mutableIntStateOf(initialDuration) }
@@ -570,6 +675,109 @@ fun EditTimeBlockSheet(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Scheduled Date Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "DATE",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            color = TextMutedSlate
+                        )
+                    )
+                    val isToday = blockDate == LocalDate.now()
+                    val isTomorrow = blockDate == LocalDate.now().plusDays(1)
+                    val dateLabel = when {
+                        isToday -> "Today"
+                        isTomorrow -> "Tomorrow"
+                        else -> blockDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))
+                    }
+                    Text(
+                        text = dateLabel,
+                        color = ElectricIndigo,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isToday = blockDate == LocalDate.now()
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { blockDate = LocalDate.now() },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isToday) ElectricIndigo else extendedColors.pillBackground
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Today",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isToday) Color.White else TextMutedSlate
+                                )
+                            )
+                        }
+                    }
+
+                    val isTomorrow = blockDate == LocalDate.now().plusDays(1)
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { blockDate = LocalDate.now().plusDays(1) },
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isTomorrow) ElectricIndigo else extendedColors.pillBackground
+                    ) {
+                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "Tomorrow",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isTomorrow) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isTomorrow) Color.White else TextMutedSlate
+                                )
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = extendedColors.pillBackground
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { blockDate = blockDate.minusDays(1) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = "Prev Day", tint = TextMutedSlate, modifier = Modifier.size(16.dp))
+                            }
+                            Text(
+                                text = blockDate.format(DateTimeFormatter.ofPattern("MMM d")),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = extendedColors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+                            IconButton(
+                                onClick = { blockDate = blockDate.plusDays(1) },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "Next Day", tint = TextMutedSlate, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+            }
 
             // Start Time Stepper
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -728,7 +936,7 @@ fun EditTimeBlockSheet(
                 Button(
                     onClick = {
                         if (title.isNotBlank()) {
-                            val date = startDateTime.toLocalDate()
+                            val date = blockDate
                             val newStartMillis = LocalDateTime.of(date, LocalTime.of(startHour, startMinute))
                                 .atZone(zoneId)
                                 .toInstant()
