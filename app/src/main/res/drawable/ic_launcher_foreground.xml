@@ -1,0 +1,33 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- HabitLane Parallel Track Lane 1 (Electric Indigo) -->
+    <path
+        android:strokeColor="#6366F1"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M 32,72 C 34,58 40,48 48,40" />
+
+    <!-- HabitLane Parallel Track Lane 2 (Electric Indigo) -->
+    <path
+        android:strokeColor="#6366F1"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M 44,76 C 46,62 52,52 60,44" />
+
+    <!-- Dynamic Habit Completion Checkmark (Emerald Green) -->
+    <path
+        android:strokeColor="#10B981"
+        android:strokeWidth="8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M 34,54 L 46,66 L 76,36" />
+</vector>

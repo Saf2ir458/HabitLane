@@ -1,0 +1,578 @@
+package com.habitlane.app.ui.screens.home
+
+import android.app.Application
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.habitlane.app.data.local.DatabaseSeeder
+import com.habitlane.app.data.local.HabitLaneDatabase
+import com.habitlane.app.data.local.entity.CareProtocol
+import com.habitlane.app.data.local.entity.Habit
+import com.habitlane.app.data.local.entity.HabitLog
+import com.habitlane.app.data.local.entity.Routine
+import com.habitlane.app.data.local.entity.RoutineStep
+import com.habitlane.app.data.local.entity.TaskItem
+import com.habitlane.app.data.local.entity.TimeBlock
+import com.habitlane.app.data.repository.CareRepositoryImpl
+import com.habitlane.app.data.repository.TaskRepositoryImpl
+import com.habitlane.app.data.repository.TimeBlockRepositoryImpl
+import com.habitlane.app.domain.usecase.ScheduleDayUseCase
+import com.habitlane.app.service.alarm.AlarmScheduler
+import com.habitlane.app.service.calendar.CalendarSyncManager
+import com.habitlane.app.ui.components.RoutineItemData
+import com.habitlane.app.ui.components.TimelineEntry
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Locale
+
+@Immutable
+data class CareStatus(
+    val protocol: CareProtocol,
+    val isCompletedToday: Boolean
+)
+
+@Immutable
+data class HomeUiState(
+    val userName: String = "Ahmed",
+    val completionPercentage: Int = 0,
+    val tasksCountText: String = "0/0",
+    val habitsCountText: String = "0/0",
+    val routinesCountText: String = "0/0",
+    val activeRoutines: List<RoutineItemData> = emptyList(),
+    val timelineEntries: List<TimelineEntry> = emptyList(),
+    val careStatuses: List<CareStatus> = emptyList(),
+    val isShifting: Boolean = false,
+    val isSyncingCalendar: Boolean = false,
+    val syncMessage: String? = null,
+    // Anti-Churn & Paper Notebook features:
+    val yesterdayUnfinishedTasks: List<TaskItem> = emptyList(),
+    val pinnedAllDayBlocks: List<TimeBlock> = emptyList(),
+    val isRolloverDismissed: Boolean = false,
+    val totalCommittedMinutes: Int = 0,
+    val dayCapacityPercent: Float = 0f,
+    val dayCapacityHoursText: String = "0.0 hrs",
+    val dayCapacityStatusText: String = "Healthy day flow",
+    val suggestedBacklogCount: Int = 0
+) {
+    val showRolloverCard: Boolean
+        get() = yesterdayUnfinishedTasks.isNotEmpty() && !isRolloverDismissed
+
+    val isOverCapacity: Boolean
+        get() = dayCapacityPercent > 100f
+}
+
+private data class TimelineResult(
+    val entries: List<TimelineEntry>,
+    val yesterdayUnfinished: List<TaskItem>,
+    val pinnedAllDayBlocks: List<TimeBlock>,
+    val totalCommitted: Int,
+    val capacityPercent: Float,
+    val hoursText: String,
+    val statusText: String,
+    val excessTasks: Int
+)
+
+private data class SubBundle1(
+    val timeline: List<TimelineEntry>,
+    val habits: List<Pair<Habit, Boolean>>,
+    val steps: List<RoutineStep>,
+    val yesterdayTasks: List<TaskItem>,
+    val pinnedAllDayBlocks: List<TimeBlock>,
+    val totalCommittedMinutes: Int,
+    val dayCapacityPercent: Float,
+    val dayCapacityHoursText: String,
+    val dayCapacityStatusText: String,
+    val suggestedBacklogCount: Int
+)
+
+private data class SubBundle2(
+    val routines: List<RoutineItemData>,
+    val care: List<CareStatus>,
+    val isShifting: Boolean,
+    val isSyncing: Boolean,
+    val syncMessage: String?,
+    val isRolloverDismissed: Boolean
+)
+
+class HomeViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val db = HabitLaneDatabase.getDatabase(application)
+    private val taskRepository = TaskRepositoryImpl(db.taskDao(), db.taskSetDao())
+    private val timeBlockRepository = TimeBlockRepositoryImpl(db.timeBlockDao())
+    private val careRepository = CareRepositoryImpl(db.careProtocolDao())
+    private val scheduleDayUseCase = ScheduleDayUseCase(taskRepository, timeBlockRepository)
+    private val calendarSyncManager = CalendarSyncManager(application, timeBlockRepository)
+    private val alarmScheduler = AlarmScheduler(application)
+
+    private val prefs = application.getSharedPreferences("habitlane_prefs", Context.MODE_PRIVATE)
+    private val KEY_ROLLOVER_DISMISSED_DATE = "key_rollover_dismissed_date"
+
+    private val isShiftingFlow = MutableStateFlow(false)
+    private val isSyncingCalendarFlow = MutableStateFlow(false)
+    private val syncMessageFlow = MutableStateFlow<String?>(null)
+    private val isRolloverDismissedFlow = MutableStateFlow(
+        prefs.getString(KEY_ROLLOVER_DISMISSED_DATE, null) == LocalDate.now().toString()
+    )
+
+    val uiState: StateFlow<HomeUiState>
+
+    init {
+        val today = LocalDate.now()
+        val zoneId = ZoneId.systemDefault()
+        val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+        val endOfDay = LocalDateTime.of(today, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+
+        val tasksFlow = taskRepository.getAllTasksFlow()
+        val blocksFlow = timeBlockRepository.getTimeBlocksInRangeFlow(startOfDay, endOfDay)
+        val protocolsFlow = careRepository.getAllProtocolsFlow()
+        val routineStepsFlow = db.routineStepDao().getAllStepsFlow()
+
+        val routinesWithStepsFlow = combine(
+            db.routineDao().getAllRoutinesFlow(),
+            routineStepsFlow
+        ) { routinesList, allSteps ->
+            routinesList.map { routine ->
+                val steps = allSteps.filter { it.routineId == routine.id }
+                val completed = steps.count { it.isCompleted }
+                val total = steps.size
+                val durationMinutes = steps.sumOf { it.durationMinutes }
+                val durationText = if (durationMinutes > 0) "$durationMinutes min" else "15 min"
+                RoutineItemData(
+                    id = routine.id.toString(),
+                    title = routine.title,
+                    category = routine.category,
+                    completedSteps = completed,
+                    totalSteps = total,
+                    durationText = durationText,
+                    iconType = routine.iconName,
+                    accentColorHex = routine.colorHex,
+                    routineIdLong = routine.id
+                )
+            }
+        }
+
+        val habitsWithLogsFlow = combine(
+            db.habitDao().getAllHabitsFlow(),
+            db.habitLogDao().getLogsForDateFlow(startOfDay, endOfDay)
+        ) { habitsList, todayLogs ->
+            val completedHabitIds = todayLogs.map { it.habitId }.toSet()
+            habitsList.map { habit ->
+                habit to (habit.id in completedHabitIds)
+            }
+        }
+
+        val timelineWithCapacityFlow = combine(
+            tasksFlow,
+            blocksFlow,
+            routinesWithStepsFlow,
+            habitsWithLogsFlow
+        ) { allTasks, blocks, routinesList, habitsList ->
+            // 1. Separate yesterday's unfinished tasks from today's timeline
+            val yesterdayUnfinished = allTasks.filter { task ->
+                !task.isCompleted && task.scheduledTime != null && task.scheduledTime < startOfDay
+            }
+
+            // 2. Today's tasks (scheduled for today or unscheduled newly created)
+            val todayTasks = allTasks.filter { task ->
+                task.scheduledTime == null || (task.scheduledTime >= startOfDay && task.scheduledTime <= endOfDay)
+            }
+
+            // 3. Separate All-Day / Long Events (>= 4 hours or TBD/All-Day) from regular timeline
+            val (pinnedAllDayBlocks, normalBlocks) = blocks.partition { block ->
+                val durationMinutes = (block.endTimestamp - block.startTimestamp) / 60_000L
+                val hasTbd = block.title.contains("Time TBD", ignoreCase = true) || block.title.contains("TBD", ignoreCase = true)
+                val hasAllDay = block.title.contains("All-Day", ignoreCase = true) || block.title.contains("All Day", ignoreCase = true)
+                durationMinutes >= 240L || hasTbd || hasAllDay
+            }
+
+            val entries = mutableListOf<TimelineEntry>()
+
+            // A. Fixed blocks (Calendar events and in-app time blocks)
+            normalBlocks.forEach { entries.add(TimelineEntry.BlockEntry(it)) }
+
+            // B. Today's tasks
+            todayTasks.forEach { entries.add(TimelineEntry.TaskEntry(it)) }
+
+            // C. Routines mapped to natural chronological day times
+            routinesList.forEach { routine ->
+                val timeMillis = when {
+                    routine.category.contains("morning", ignoreCase = true) || routine.title.contains("morning", ignoreCase = true) ->
+                        startOfDay + 8 * 3600_000L // 08:00 AM
+                    routine.category.contains("night", ignoreCase = true) || routine.title.contains("night", ignoreCase = true) || routine.title.contains("evening", ignoreCase = true) ->
+                        startOfDay + 21 * 3600_000L + 30 * 60_000L // 09:30 PM
+                    routine.category.contains("workout", ignoreCase = true) || routine.title.contains("gym", ignoreCase = true) || routine.title.contains("workout", ignoreCase = true) ->
+                        startOfDay + 16 * 3600_000L // 04:00 PM
+                    routine.category.contains("study", ignoreCase = true) || routine.title.contains("study", ignoreCase = true) ->
+                        startOfDay + 14 * 3600_000L // 02:00 PM
+                    else -> startOfDay + 10 * 3600_000L // 10:00 AM
+                }
+                entries.add(TimelineEntry.RoutineEntry(routine, timeMillis))
+            }
+
+            // D. Habits mapped to clean chronological checkpoints
+            habitsList.forEachIndexed { index, (habit, isCompleted) ->
+                val habitTime = startOfDay + 8 * 3600_000L + (15 + index * 15) * 60_000L
+                entries.add(TimelineEntry.HabitEntry(habit, isCompleted, habitTime))
+            }
+
+            // Unified Chronological Stream: everything flows in one continuous sequence
+            val sortedEntries = entries.sortedWith(
+                compareBy<TimelineEntry> { it.timestamp == 0L }
+                    .thenBy { it.timestamp }
+            )
+
+            // 4. Strict Day Capacity Calculation (Active waking hours budget = 14 hours / 840 mins)
+            // EXCLUDE all Google Calendar events that are marked as all-day, have "Time TBD", or duration >= 240 mins (4 hours)
+            val eligibleBlocks = blocks.filter { block ->
+                val durationMinutes = ((block.endTimestamp - block.startTimestamp) / (60 * 1000L)).toInt()
+                val isTbd = block.title.contains("Time TBD", ignoreCase = true) || block.title.contains("TBD", ignoreCase = true)
+                val isAllDayOrLong = durationMinutes >= 240 || block.title.contains("All-Day", ignoreCase = true) || block.title.contains("All Day", ignoreCase = true)
+                if (!block.isLocalOnly) {
+                    !isTbd && !isAllDayOrLong && durationMinutes < 240
+                } else {
+                    !isTbd && durationMinutes < 240
+                }
+            }
+            val blockMinutes = eligibleBlocks.sumOf { ((it.endTimestamp - it.startTimestamp) / (60 * 1000L)).toInt() }
+            val taskMinutes = todayTasks.sumOf { it.durationMinutes }
+            val totalCommitted = blockMinutes + taskMinutes
+            val totalHours = totalCommitted / 60f
+            val dailyBudgetMinutes = 840 // 14 active waking hours (e.g. 8:00 AM - 10:00 PM)
+            val capacityPercent = (totalCommitted.toFloat() / dailyBudgetMinutes.toFloat()) * 100f
+            val hoursText = String.format(Locale.US, "%.1f hrs planned", totalHours)
+
+            val (statusText, excessTasks) = when {
+                totalHours < 8.0f -> "Healthy day flow" to 0
+                capacityPercent > 100f -> {
+                    val excess = maxOf(1, (totalCommitted - dailyBudgetMinutes) / 45)
+                    "Day at ${capacityPercent.toInt()}% capacity" to excess
+                }
+                capacityPercent >= 85f -> "Day at ${capacityPercent.toInt()}% capacity" to 0
+                else -> "Healthy day flow" to 0
+            }
+
+            TimelineResult(
+                entries = sortedEntries,
+                yesterdayUnfinished = yesterdayUnfinished,
+                pinnedAllDayBlocks = pinnedAllDayBlocks,
+                totalCommitted = totalCommitted,
+                capacityPercent = capacityPercent,
+                hoursText = hoursText,
+                statusText = statusText,
+                excessTasks = excessTasks
+            )
+        }
+
+        val careStatusFlow = combine(
+            protocolsFlow,
+            db.careProtocolDao().getLogsForDateFlow(startOfDay, endOfDay)
+        ) { protocols, todayCareLogs ->
+            val completedProtocolIds = todayCareLogs.map { it.protocolId }.toSet()
+            protocols.map { protocol ->
+                CareStatus(protocol, protocol.id in completedProtocolIds)
+            }
+        }
+
+        val subBundle1 = combine(timelineWithCapacityFlow, habitsWithLogsFlow, routineStepsFlow) { res, habits, steps ->
+            SubBundle1(
+                timeline = res.entries,
+                habits = habits,
+                steps = steps,
+                yesterdayTasks = res.yesterdayUnfinished,
+                pinnedAllDayBlocks = res.pinnedAllDayBlocks,
+                totalCommittedMinutes = res.totalCommitted,
+                dayCapacityPercent = res.capacityPercent,
+                dayCapacityHoursText = res.hoursText,
+                dayCapacityStatusText = res.statusText,
+                suggestedBacklogCount = res.excessTasks
+            )
+        }
+
+        val subBundle2 = combine(
+            routinesWithStepsFlow,
+            careStatusFlow,
+            isShiftingFlow,
+            isSyncingCalendarFlow,
+            syncMessageFlow
+        ) { routines, care, shifting, syncing, message ->
+            SubBundle2(
+                routines = routines,
+                care = care,
+                isShifting = shifting,
+                isSyncing = syncing,
+                syncMessage = message,
+                isRolloverDismissed = isRolloverDismissedFlow.value
+            )
+        }
+
+        uiState = combine(subBundle1, subBundle2, isRolloverDismissedFlow) { b1, b2, rolloverDismissed ->
+            val tasks = b1.timeline.filterIsInstance<TimelineEntry.TaskEntry>().map { it.task }
+            val completedTasks = tasks.count { it.isCompleted }
+            val totalTasks = tasks.size
+
+            val completedHabits = b1.habits.count { it.second }
+            val totalHabits = b1.habits.size
+
+            val completedRoutineSteps = b1.steps.count { it.isCompleted }
+            val totalRoutineSteps = b1.steps.size
+
+            val totalItems = totalTasks + totalHabits + totalRoutineSteps
+            val completedItems = completedTasks + completedHabits + completedRoutineSteps
+
+            val calculatedPercentage = if (totalItems > 0) {
+                ((completedItems.toFloat() / totalItems.toFloat()) * 100).toInt()
+            } else 0
+
+            HomeUiState(
+                userName = "Ahmed",
+                completionPercentage = calculatedPercentage,
+                tasksCountText = "$completedTasks/$totalTasks",
+                habitsCountText = "$completedHabits/$totalHabits",
+                routinesCountText = "$completedRoutineSteps/$totalRoutineSteps",
+                activeRoutines = b2.routines,
+                timelineEntries = b1.timeline,
+                careStatuses = b2.care,
+                isShifting = b2.isShifting,
+                isSyncingCalendar = b2.isSyncing,
+                syncMessage = b2.syncMessage,
+                yesterdayUnfinishedTasks = b1.yesterdayTasks,
+                pinnedAllDayBlocks = b1.pinnedAllDayBlocks,
+                isRolloverDismissed = rolloverDismissed,
+                totalCommittedMinutes = b1.totalCommittedMinutes,
+                dayCapacityPercent = b1.dayCapacityPercent,
+                dayCapacityHoursText = b1.dayCapacityHoursText,
+                dayCapacityStatusText = b1.dayCapacityStatusText,
+                suggestedBacklogCount = b1.suggestedBacklogCount
+            )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = HomeUiState()
+        )
+
+        // Seed sample data and initial auto-schedule
+        viewModelScope.launch {
+            DatabaseSeeder.seedIfEmpty(db)
+            scheduleDayUseCase(date = today)
+
+            try {
+                db.careProtocolDao().getProtocolById(1L)?.let {
+                    if (!it.timeOfDay.isNullOrBlank()) {
+                        alarmScheduler.scheduleCareProtocolAlarm(it)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun seedDefaultData() {
+        viewModelScope.launch {
+            DatabaseSeeder.seedIfEmpty(db)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun toggleTask(task: TaskItem) {
+        viewModelScope.launch {
+            taskRepository.updateTask(task.copy(isCompleted = !task.isCompleted))
+        }
+    }
+
+    fun toggleTask(taskId: Long) {
+        viewModelScope.launch {
+            val task = taskRepository.getTaskById(taskId) ?: return@launch
+            taskRepository.updateTask(task.copy(isCompleted = !task.isCompleted))
+        }
+    }
+
+    fun toggleHabit(habit: Habit) {
+        viewModelScope.launch {
+            val today = LocalDate.now()
+            val zoneId = ZoneId.systemDefault()
+            val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val endOfDay = LocalDateTime.of(today, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+            val existing = db.habitLogDao().getLogForHabitOnDate(habit.id, startOfDay, endOfDay)
+            if (existing != null) {
+                db.habitLogDao().deleteLogForDate(habit.id, startOfDay, endOfDay)
+            } else {
+                db.habitLogDao().insertLog(HabitLog(habitId = habit.id, completedDate = startOfDay))
+            }
+        }
+    }
+
+    fun toggleCare(protocolId: Long) {
+        viewModelScope.launch {
+            careRepository.toggleCareCompletion(protocolId)
+            isShiftingFlow.value = !isShiftingFlow.value // trigger recalculation
+        }
+    }
+
+    fun rollYesterdayTasksIntoToday() {
+        viewModelScope.launch {
+            val yesterdayTasks = uiState.value.yesterdayUnfinishedTasks
+            if (yesterdayTasks.isEmpty()) return@launch
+
+            val today = LocalDate.now()
+            val zoneId = ZoneId.systemDefault()
+            val defaultTime = LocalDateTime.of(today, LocalTime.of(9, 0)).atZone(zoneId).toInstant().toEpochMilli()
+            yesterdayTasks.forEach { task ->
+                taskRepository.updateTask(task.copy(scheduledTime = defaultTime))
+            }
+            scheduleDayUseCase(date = today)
+            dismissRolloverCard()
+            syncMessageFlow.value = "Rolled ${yesterdayTasks.size} tasks into today. Let's do this!"
+        }
+    }
+
+    fun moveYesterdayTasksToBacklog() {
+        viewModelScope.launch {
+            val yesterdayTasks = uiState.value.yesterdayUnfinishedTasks
+            if (yesterdayTasks.isEmpty()) return@launch
+
+            yesterdayTasks.forEach { task ->
+                taskRepository.updateTask(task.copy(scheduledTime = null))
+            }
+            dismissRolloverCard()
+            syncMessageFlow.value = "Moved to backlog. Today is a fresh canvas."
+        }
+    }
+
+    fun dismissRolloverCard() {
+        val todayStr = LocalDate.now().toString()
+        prefs.edit().putString(KEY_ROLLOVER_DISMISSED_DATE, todayStr).apply()
+        isRolloverDismissedFlow.value = true
+    }
+
+    fun shiftDay(minutes: Int = 30) {
+        viewModelScope.launch {
+            isShiftingFlow.value = true
+            scheduleDayUseCase.shiftRemainingDay(shiftMinutes = minutes)
+            isShiftingFlow.value = false
+            syncMessageFlow.value = "Schedule shifted. Breathe easy."
+        }
+    }
+
+    fun shiftTasksByMinutes(minutes: Int) {
+        shiftDay(minutes)
+    }
+
+    fun syncCalendar() {
+        syncGoogleCalendar()
+    }
+
+    fun syncGoogleCalendar() {
+        viewModelScope.launch {
+            isSyncingCalendarFlow.value = true
+            syncMessageFlow.value = "Syncing Google Calendar..."
+            val result = calendarSyncManager.syncTodayEvents()
+            isSyncingCalendarFlow.value = false
+            syncMessageFlow.value = if (result.isSuccess) {
+                if (result.isSuccess) "Synced ${result.getOrNull() ?: 0} external calendar events"
+                else "Calendar sync unavailable"
+            } else {
+                result.exceptionOrNull()?.message ?: "Calendar sync unavailable"
+            }
+        }
+    }
+
+    fun clearSyncMessage() {
+        syncMessageFlow.value = null
+    }
+
+    fun quickAddTask(title: String, durationMinutes: Int, priority: Int = 2) {
+        viewModelScope.launch {
+            taskRepository.insertTask(
+                TaskItem(
+                    title = title,
+                    durationMinutes = durationMinutes,
+                    priority = priority,
+                    isCompleted = false
+                )
+            )
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun addTimeBlock(
+        title: String,
+        startHour: Int,
+        startMinute: Int,
+        durationMinutes: Int,
+        colorHex: String,
+        category: String = "Personal"
+    ) {
+        viewModelScope.launch {
+            val date = LocalDate.now()
+            val zoneId = ZoneId.systemDefault()
+            val startTime = LocalDateTime.of(date, LocalTime.of(startHour, startMinute)).atZone(zoneId).toInstant().toEpochMilli()
+            val endTime = startTime + (durationMinutes * 60 * 1000L)
+
+            timeBlockRepository.insertTimeBlock(
+                TimeBlock(
+                    title = title.trim(),
+                    startTimestamp = startTime,
+                    endTimestamp = endTime,
+                    isLocalOnly = true,
+                    colorHex = colorHex,
+                    category = category
+                )
+            )
+            scheduleDayUseCase(date = date)
+        }
+    }
+
+    fun deleteTimeBlock(timeBlock: TimeBlock) {
+        viewModelScope.launch {
+            timeBlockRepository.deleteTimeBlock(timeBlock)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun deleteTimeBlockById(id: Long) {
+        viewModelScope.launch {
+            timeBlockRepository.deleteTimeBlockById(id)
+            scheduleDayUseCase(date = LocalDate.now())
+        }
+    }
+
+    fun createNewRoutine(
+        title: String,
+        category: String,
+        iconName: String,
+        colorHex: String,
+        steps: List<Pair<String, Int>>
+    ) {
+        viewModelScope.launch {
+            val routineId = db.routineDao().insertRoutine(
+                Routine(
+                    title = title.trim(),
+                    iconName = iconName,
+                    colorHex = colorHex,
+                    category = category
+                )
+            )
+            steps.forEachIndexed { index, (stepTitle, duration) ->
+                db.routineStepDao().insertStep(
+                    RoutineStep(
+                        routineId = routineId,
+                        title = stepTitle.trim(),
+                        durationMinutes = duration,
+                        orderIndex = index,
+                        isCompleted = false
+                    )
+                )
+            }
+        }
+    }
+}
