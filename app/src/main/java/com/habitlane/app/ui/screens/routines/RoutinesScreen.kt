@@ -148,61 +148,73 @@ fun RoutinesScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = extendedColors.canvas,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    if (uiState.selectedTab == RoutinesTab.ROUTINES) {
-                        showCreateRoutineDialog = true
-                    } else {
-                        showCreateHabitDialog = true
-                    }
-                },
-                containerColor = ElectricIndigo,
-                contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier
-                    .padding(bottom = 88.dp)
-                    .shadow(elevation = 8.dp, shape = CircleShape)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Item")
-            }
-        }
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Column {
-                    Text(
-                        text = "Routines & Habits",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 24.sp,
-                            letterSpacing = (-0.5).sp
-                        ),
-                        color = extendedColors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Build recurring systems and positive daily rituals",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMutedSlate
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Routines & Habits",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 28.sp,
+                                letterSpacing = (-0.6).sp
+                            ),
+                            color = extendedColors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Build recurring systems and positive daily rituals",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMutedSlate
+                        )
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = extendedColors.surface,
+                        border = BorderStroke(0.8.dp, extendedColors.divider),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                if (uiState.selectedTab == RoutinesTab.ROUTINES) {
+                                    showCreateRoutineDialog = true
+                                } else {
+                                    showCreateHabitDialog = true
+                                }
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add Routine or Habit",
+                                tint = ElectricIndigo,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                 }
             }
 
             // Segmented Top Tab Control [Routines] [Habits]
             item {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CircleShape,
                     color = extendedColors.surface,
-                    border = BorderStroke(0.5.dp, extendedColors.divider),
+                    border = BorderStroke(0.8.dp, extendedColors.divider),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -550,11 +562,11 @@ private fun CreateRoutineDialog(
     val extendedColors = HabitLaneTheme.extendedColors
     var title by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("Morning") }
-    var selectedColor by remember { mutableStateOf("#4F46E5") }
+    var selectedColor by remember { mutableStateOf("#FF6B2B") }
     val targetDays = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
 
     val categories = listOf("Morning", "Study", "Workout", "Night", "Custom")
-    val colors = listOf("#4F46E5", "#10B981", "#38BDF8", "#F59E0B", "#F43F5E")
+    val colors = listOf("#FF6B2B", "#10B981", "#38BDF8", "#F59E0B", "#F43F5E")
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -666,7 +678,7 @@ private fun CreateHabitDialog(
     var selectedColor by remember { mutableStateOf("#10B981") }
 
     val frequencies = listOf("DAILY", "WEEKLY")
-    val colors = listOf("#10B981", "#4F46E5", "#38BDF8", "#F59E0B", "#F43F5E")
+    val colors = listOf("#10B981", "#FF6B2B", "#38BDF8", "#F59E0B", "#F43F5E")
 
     AlertDialog(
         onDismissRequest = onDismiss,

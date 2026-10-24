@@ -1,9 +1,9 @@
 package com.habitlane.app.ui.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Button
@@ -38,12 +41,15 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,23 +57,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.habitlane.app.data.local.entity.Habit
 import com.habitlane.app.data.local.entity.TaskItem
 import com.habitlane.app.data.local.entity.TimeBlock
+import com.habitlane.app.ui.theme.AmberGold
+import com.habitlane.app.ui.theme.DeepInk
 import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.SoftCrimson
 import com.habitlane.app.ui.theme.TextMutedSlate
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Wraps any Task, Habit, Routine, or TimeBlock row in Material 3 SwipeToDismissBox.
@@ -80,7 +94,6 @@ fun SwipeToDeleteRow(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val extendedColors = HabitLaneTheme.extendedColors
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             if (value == SwipeToDismissBoxValue.EndToStart) {
@@ -92,30 +105,19 @@ fun SwipeToDeleteRow(
         }
     )
 
-    val isSwiping by remember(dismissState) {
-        androidx.compose.runtime.derivedStateOf {
-            dismissState.targetValue == SwipeToDismissBoxValue.EndToStart ||
-                dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
-        }
-    }
-
     SwipeToDismissBox(
         state = dismissState,
         modifier = modifier.fillMaxWidth(),
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
         backgroundContent = {
-            if (isSwiping) {
-                val bgColor by animateColorAsState(
-                    targetValue = SoftCrimson,
-                    label = "swipeDeleteBg"
-                )
+            if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 20.dp, vertical = 5.dp)
                         .clip(RoundedCornerShape(20.dp))
-                        .background(bgColor)
+                        .background(SoftCrimson)
                         .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.CenterEnd
                 ) {
@@ -126,24 +128,244 @@ fun SwipeToDeleteRow(
                         modifier = Modifier.size(20.dp)
                     )
                 }
-            } else {
-                Spacer(modifier = Modifier.fillMaxSize())
             }
         },
         content = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(extendedColors.canvas)
-            ) {
-                content()
-            }
+            content()
         }
     )
 }
 
 /**
- * Edit Task Bottom Sheet: change title, scheduled time, duration, priority, notes, or delete.
+ * Interactive Orange Block Duration Scrubber with "Snap 15 min" toggle
+ * (Modeled directly after frames 00:04 - 00:07 of reference video `8c22b8a5192eb753d13e184372b00053_720374f2.mp4`).
+ */
+@Composable
+fun InteractiveBlockDurationScrubber(
+    title: String,
+    startHour: Int,
+    startMinute: Int,
+    durationMinutes: Int,
+    snapTo15Min: Boolean,
+    onDurationChange: (Int) -> Unit,
+    onSnapToggle: (Boolean) -> Unit
+) {
+    val extendedColors = HabitLaneTheme.extendedColors
+    val startTime = remember(startHour, startMinute) {
+        LocalTime.of(startHour.coerceIn(0, 23), startMinute.coerceIn(0, 59))
+    }
+    val endTime = remember(startTime, durationMinutes) {
+        startTime.plusMinutes(durationMinutes.toLong())
+    }
+    val fmt24 = remember { DateTimeFormatter.ofPattern("HH:mm") }
+    val stepMinutes = if (snapTo15Min) 15 else 5
+
+    val formattedDuration = remember(durationMinutes) {
+        val h = durationMinutes / 60
+        val m = durationMinutes % 60
+        if (h > 0) {
+            String.format(Locale.getDefault(), "%dh %02dm", h, m)
+        } else {
+            "${m}m"
+        }
+    }
+
+    var dragAccumulator by remember { mutableFloatStateOf(0f) }
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = extendedColors.pillBackground,
+        border = BorderStroke(0.8.dp, extendedColors.divider),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${startTime.format(fmt24)} – ${endTime.format(fmt24)} · ${if (snapTo15Min) "snap to 15 min" else "5 min precision"}",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    ),
+                    color = TextMutedSlate
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(extendedColors.surface)
+                            .clickable {
+                                val next = (durationMinutes - stepMinutes).coerceAtLeast(stepMinutes)
+                                onDurationChange(next)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Remove,
+                            contentDescription = "Decrease Duration",
+                            tint = extendedColors.textPrimary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(extendedColors.surface)
+                            .clickable {
+                                val next = (durationMinutes + stepMinutes).coerceAtMost(240)
+                                onDurationChange(next)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Increase Duration",
+                            tint = WarmSunsetOrange,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
+            }
+
+            // Glowing Draggable Amber-Orange Block (Video 00:04 - 00:06)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(74.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .drawWithCache {
+                        val blockBrush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFFFB020),
+                                WarmSunsetOrange
+                            )
+                        )
+                        onDrawBehind {
+                            drawRect(brush = blockBrush)
+                            // Top pill handle inside the orange block (exact match to video)
+                            val pillW = 46.dp.toPx()
+                            val pillH = 4.dp.toPx()
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = 0.78f),
+                                topLeft = Offset((size.width - pillW) / 2f, 8.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(pillW, pillH),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(pillH / 2f, pillH / 2f)
+                            )
+                        }
+                    }
+                    .pointerInput(snapTo15Min, durationMinutes) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragAccumulator = 0f },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                dragAccumulator += dragAmount
+                                val thresholdPx = 22f
+                                if (kotlin.math.abs(dragAccumulator) >= thresholdPx) {
+                                    val steps = (dragAccumulator / thresholdPx).toInt()
+                                    dragAccumulator -= steps * thresholdPx
+                                    val delta = steps * stepMinutes
+                                    val updated = (durationMinutes + delta).coerceIn(stepMinutes, 240)
+                                    val snapped = if (snapTo15Min) {
+                                        ((updated + 7) / 15 * 15).coerceIn(15, 240)
+                                    } else updated
+                                    onDurationChange(snapped)
+                                }
+                            }
+                        )
+                    }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.BottomStart
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column {
+                        Text(
+                            text = title.ifBlank { "Focused Block" },
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp
+                            ),
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = "${startTime.format(fmt24)}–${endTime.format(fmt24)} • Drag left/right to resize",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
+
+            // Bottom Row: Giant Duration Readout + "Snap 15 min" Switch (Video 00:05 - 00:06)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = formattedDuration,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 23.sp,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = extendedColors.textPrimary
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Switch(
+                        checked = snapTo15Min,
+                        onCheckedChange = { enabled ->
+                            onSnapToggle(enabled)
+                            if (enabled && durationMinutes % 15 != 0) {
+                                onDurationChange(((durationMinutes + 7) / 15 * 15).coerceIn(15, 240))
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = AmberGold,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedTrackColor = extendedColors.divider
+                        )
+                    )
+                    Text(
+                        text = "Snap 15 min",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        ),
+                        color = extendedColors.textPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Edit Task Bottom Sheet: change title, scheduled time, interactive drag-to-resize duration, priority, notes,
+ * start Focus Timer immediately, or delete.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -151,7 +373,8 @@ fun EditTaskSheet(
     task: TaskItem,
     onDismiss: () -> Unit,
     onSave: (TaskItem) -> Unit,
-    onDelete: (TaskItem) -> Unit
+    onDelete: (TaskItem) -> Unit,
+    onStartFocus: ((TaskItem) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extendedColors = HabitLaneTheme.extendedColors
@@ -164,25 +387,26 @@ fun EditTaskSheet(
     var title by remember(task) { mutableStateOf(task.title) }
     var notes by remember(task) { mutableStateOf(task.notes ?: "") }
     var durationMinutes by remember(task) { mutableIntStateOf(task.durationMinutes) }
+    var snapTo15Min by remember { mutableStateOf(true) }
     var priority by remember(task) { mutableIntStateOf(task.priority) }
     var hasScheduledTime by remember(task) { mutableStateOf(task.scheduledTime != null) }
     var scheduledHour by remember(task) { mutableIntStateOf(existingDateTime?.hour ?: 9) }
     var scheduledMinute by remember(task) { mutableIntStateOf((existingDateTime?.minute ?: 0) / 15 * 15) }
 
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
-    val durationOptions = listOf(5, 15, 30, 45, 60, 90)
+    val durationOptions = listOf(15, 30, 45, 60, 90, 120)
     val priorityOptions = listOf(1 to "Low", 2 to "Medium", 3 to "High")
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = extendedColors.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
-                    .size(width = 32.dp, height = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
                     .clip(CircleShape)
                     .background(TextMutedSlate.copy(alpha = 0.4f))
             )
@@ -191,10 +415,11 @@ fun EditTaskSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .imePadding()
                 .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -202,13 +427,15 @@ fun EditTaskSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Edit Task",
+                    text = title.ifBlank { "Edit Task" },
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 20.sp,
                         letterSpacing = (-0.5).sp
                     ),
-                    color = extendedColors.textPrimary
+                    color = extendedColors.textPrimary,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
                 )
 
                 IconButton(
@@ -225,16 +452,72 @@ fun EditTaskSheet(
                 }
             }
 
+            // Video-Reference Interactive Drag-to-Resize Block Scrubber (00:04 - 00:07)
+            InteractiveBlockDurationScrubber(
+                title = title,
+                startHour = scheduledHour,
+                startMinute = scheduledMinute,
+                durationMinutes = durationMinutes,
+                snapTo15Min = snapTo15Min,
+                onDurationChange = { durationMinutes = it },
+                onSnapToggle = { snapTo15Min = it }
+            )
+
+            // Quick-Start Timer Button for this exact duration
+            if (onStartFocus != null) {
+                Button(
+                    onClick = {
+                        val targetDate = existingDateTime?.toLocalDate() ?: LocalDate.now()
+                        val newScheduledMillis = if (hasScheduledTime) {
+                            LocalDateTime.of(targetDate, LocalTime.of(scheduledHour, scheduledMinute))
+                                .atZone(zoneId)
+                                .toInstant()
+                                .toEpochMilli()
+                        } else null
+                        val updatedTask = task.copy(
+                            title = title.trim().ifBlank { task.title },
+                            notes = notes.trim().ifBlank { null },
+                            durationMinutes = durationMinutes,
+                            priority = priority,
+                            scheduledTime = newScheduledMillis
+                        )
+                        onSave(updatedTask)
+                        onStartFocus(updatedTask)
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = WarmSunsetOrange,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Start ${durationMinutes} min Timer Now",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 14.sp
+                    )
+                }
+            }
+
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
                 label = { Text("Task Title", color = TextMutedSlate) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = extendedColors.pillBackground,
                     unfocusedContainerColor = extendedColors.pillBackground,
-                    focusedBorderColor = ElectricIndigo,
+                    focusedBorderColor = WarmSunsetOrange,
                     unfocusedBorderColor = extendedColors.divider,
                     focusedTextColor = extendedColors.textPrimary,
                     unfocusedTextColor = extendedColors.textPrimary
@@ -245,13 +528,13 @@ fun EditTaskSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Notes (optional)", color = TextMutedSlate) },
+                label = { Text("Category / Notes (optional)", color = TextMutedSlate) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = extendedColors.pillBackground,
                     unfocusedContainerColor = extendedColors.pillBackground,
-                    focusedBorderColor = ElectricIndigo,
+                    focusedBorderColor = WarmSunsetOrange,
                     unfocusedBorderColor = extendedColors.divider,
                     focusedTextColor = extendedColors.textPrimary,
                     unfocusedTextColor = extendedColors.textPrimary
@@ -277,7 +560,7 @@ fun EditTaskSheet(
                     TextButton(onClick = { hasScheduledTime = !hasScheduledTime }) {
                         Text(
                             text = if (hasScheduledTime) "Clear Time" else "Set Time",
-                            color = ElectricIndigo,
+                            color = WarmSunsetOrange,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -287,7 +570,7 @@ fun EditTaskSheet(
                 if (hasScheduledTime) {
                     val previewTime = LocalTime.of(scheduledHour, scheduledMinute)
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = extendedColors.pillBackground,
                         border = BorderStroke(0.5.dp, extendedColors.divider),
                         modifier = Modifier.fillMaxWidth()
@@ -306,7 +589,7 @@ fun EditTaskSheet(
                                 Icon(
                                     imageVector = Icons.Default.Schedule,
                                     contentDescription = null,
-                                    tint = ElectricIndigo,
+                                    tint = WarmSunsetOrange,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
@@ -353,35 +636,25 @@ fun EditTaskSheet(
                 }
             }
 
-            // Duration Selector
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "DURATION",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                        color = TextMutedSlate
-                    )
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(durationOptions) { mins ->
-                        val isSelected = durationMinutes == mins
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { durationMinutes = mins },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground
-                        ) {
-                            Text(
-                                text = "${mins}m",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else TextMutedSlate
-                                ),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
-                        }
+            // Duration Quick Chips
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(durationOptions) { mins ->
+                    val isSelected = durationMinutes == mins
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { durationMinutes = mins },
+                        shape = RoundedCornerShape(50),
+                        color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground
+                    ) {
+                        Text(
+                            text = "${mins}m",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color.White else TextMutedSlate
+                            ),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
                     }
                 }
             }
@@ -402,10 +675,10 @@ fun EditTaskSheet(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(50))
                                 .clickable { priority = prio },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 9.dp),
@@ -414,7 +687,7 @@ fun EditTaskSheet(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) Color.White else TextMutedSlate
                                     )
                                 )
@@ -424,11 +697,11 @@ fun EditTaskSheet(
                 }
             }
 
-            // Action Buttons
+            // Action Buttons (Matching "Done" dark pill in Video 00:05)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 12.dp),
+                    .padding(top = 6.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -460,10 +733,10 @@ fun EditTaskSheet(
                         }
                     },
                     enabled = title.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ElectricIndigo),
-                    shape = RoundedCornerShape(12.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = DeepInk),
+                    shape = RoundedCornerShape(50)
                 ) {
-                    Text("Save Changes", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Done", color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -471,7 +744,8 @@ fun EditTaskSheet(
 }
 
 /**
- * Edit Time Block Bottom Sheet: change title, start time, duration, category, or delete.
+ * Edit Time Block Bottom Sheet: includes the Interactive Drag-to-Resize Orange Block Scrubber
+ * with "Snap 15 min" toggle (Video 00:04 - 00:07).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -497,21 +771,21 @@ fun EditTimeBlockSheet(
     var startHour by remember(timeBlock) { mutableIntStateOf(startDateTime.hour) }
     var startMinute by remember(timeBlock) { mutableIntStateOf(startDateTime.minute / 15 * 15) }
     var durationMinutes by remember(timeBlock) { mutableIntStateOf(initialDuration) }
+    var snapTo15Min by remember { mutableStateOf(true) }
 
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
-    val durationPresets = listOf(30, 60, 90, 120, 180)
     val categories = listOf("Personal", "Study / Work", "Health / Fitness", "Leisure / Family")
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = extendedColors.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
-                    .size(width = 32.dp, height = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
                     .clip(CircleShape)
                     .background(TextMutedSlate.copy(alpha = 0.4f))
             )
@@ -520,10 +794,11 @@ fun EditTimeBlockSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .imePadding()
                 .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -531,13 +806,15 @@ fun EditTimeBlockSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Edit Time Block",
+                    text = title.ifBlank { "Edit Time Block" },
                     style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.ExtraBold,
                         fontSize = 20.sp,
                         letterSpacing = (-0.5).sp
                     ),
-                    color = extendedColors.textPrimary
+                    color = extendedColors.textPrimary,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
                 )
 
                 IconButton(
@@ -554,16 +831,27 @@ fun EditTimeBlockSheet(
                 }
             }
 
+            // Video-Reference Interactive Drag-to-Resize Block Scrubber (00:04 - 00:07)
+            InteractiveBlockDurationScrubber(
+                title = title,
+                startHour = startHour,
+                startMinute = startMinute,
+                durationMinutes = durationMinutes,
+                snapTo15Min = snapTo15Min,
+                onDurationChange = { durationMinutes = it },
+                onSnapToggle = { snapTo15Min = it }
+            )
+
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
                 label = { Text("Block Title", color = TextMutedSlate) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = extendedColors.pillBackground,
                     unfocusedContainerColor = extendedColors.pillBackground,
-                    focusedBorderColor = ElectricIndigo,
+                    focusedBorderColor = WarmSunsetOrange,
                     unfocusedBorderColor = extendedColors.divider,
                     focusedTextColor = extendedColors.textPrimary,
                     unfocusedTextColor = extendedColors.textPrimary
@@ -583,7 +871,7 @@ fun EditTimeBlockSheet(
                 )
                 val previewStart = LocalTime.of(startHour, startMinute)
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = extendedColors.pillBackground,
                     border = BorderStroke(0.5.dp, extendedColors.divider),
                     modifier = Modifier.fillMaxWidth()
@@ -602,7 +890,7 @@ fun EditTimeBlockSheet(
                             Icon(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = null,
-                                tint = ElectricIndigo,
+                                tint = WarmSunsetOrange,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
@@ -648,39 +936,6 @@ fun EditTimeBlockSheet(
                 }
             }
 
-            // Duration Selector
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "DURATION",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                        color = TextMutedSlate
-                    )
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(durationPresets) { mins ->
-                        val isSelected = durationMinutes == mins
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { durationMinutes = mins },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground
-                        ) {
-                            Text(
-                                text = "${mins}m",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else TextMutedSlate
-                                ),
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
             // Category Selector
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -696,18 +951,18 @@ fun EditTimeBlockSheet(
                         val isSelected = category == cat
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(50))
                                 .clickable { category = cat },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground
                         ) {
                             Text(
                                 text = cat,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) Color.White else TextMutedSlate
                                 ),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -717,7 +972,7 @@ fun EditTimeBlockSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 12.dp),
+                    .padding(top = 6.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -747,10 +1002,10 @@ fun EditTimeBlockSheet(
                         }
                     },
                     enabled = title.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ElectricIndigo),
-                    shape = RoundedCornerShape(12.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = DeepInk),
+                    shape = RoundedCornerShape(50)
                 ) {
-                    Text("Save Changes", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Done", color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }

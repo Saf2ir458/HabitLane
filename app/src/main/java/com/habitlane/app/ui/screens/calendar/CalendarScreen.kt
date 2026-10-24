@@ -178,30 +178,17 @@ fun CalendarScreen(
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = extendedColors.canvas,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showCreateTimeBlockSheet = true },
-                containerColor = ElectricIndigo,
-                contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier
-                    .padding(bottom = 88.dp)
-                    .shadow(elevation = 8.dp, shape = CircleShape)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add TimeBlock")
-            }
-        }
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(top = 20.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header with Sync Cal Button
+            // Header with Sync Cal & Add Block Buttons
             item {
                 Row(
                     modifier = Modifier
@@ -210,13 +197,13 @@ fun CalendarScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Calendar & Agenda",
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 24.sp,
-                                letterSpacing = (-0.5).sp
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 26.sp,
+                                letterSpacing = (-0.6).sp
                             ),
                             color = extendedColors.textPrimary
                         )
@@ -228,39 +215,63 @@ fun CalendarScreen(
                         )
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = extendedColors.surface,
-                        border = BorderStroke(0.5.dp, extendedColors.divider),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(enabled = !uiState.isSyncing) { requestCalendarPermission() }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        Surface(
+                            shape = CircleShape,
+                            color = extendedColors.surface,
+                            border = BorderStroke(0.8.dp, extendedColors.divider),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(enabled = !uiState.isSyncing) { requestCalendarPermission() }
                         ) {
-                            if (uiState.isSyncing) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(14.dp),
-                                    strokeWidth = 2.dp,
-                                    color = ElectricIndigo
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Sync,
-                                    contentDescription = "Sync Cal",
-                                    tint = ElectricIndigo,
-                                    modifier = Modifier.size(15.dp)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            ) {
+                                if (uiState.isSyncing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = ElectricIndigo
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Sync,
+                                        contentDescription = "Sync Cal",
+                                        tint = ElectricIndigo,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (uiState.isSyncing) "Syncing..." else "Sync Cal",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = extendedColors.textPrimary
                                 )
                             }
-                            Text(
-                                text = if (uiState.isSyncing) "Syncing..." else "Sync Cal",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Medium,
-                                color = extendedColors.textPrimary
-                            )
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = extendedColors.surface,
+                            border = BorderStroke(0.8.dp, extendedColors.divider),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable { showCreateTimeBlockSheet = true }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add Time Block",
+                                    tint = ElectricIndigo,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }

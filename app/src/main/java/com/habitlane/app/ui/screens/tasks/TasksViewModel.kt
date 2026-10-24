@@ -71,7 +71,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
             tasks.filter { task ->
                 val matchesQuery = query.isBlank() || task.title.contains(query, ignoreCase = true)
                 val matchesFilter = when (filter) {
-                    TaskFilter.ALL -> true
+                    TaskFilter.ALL -> !task.isCompleted
                     TaskFilter.TODAY -> !task.isCompleted && task.scheduledTime != null && task.scheduledTime in startOfDay..endOfDay
                     TaskFilter.UPCOMING -> !task.isCompleted && (task.scheduledTime == null || task.scheduledTime > endOfDay)
                     TaskFilter.COMPLETED -> task.isCompleted
@@ -117,33 +117,39 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTask(task: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val markingDone = !task.isCompleted
             taskRepository.updateTask(task.copy(isCompleted = markingDone))
             if (markingDone) {
-                userPrefs.awardXp(if (task.priority == 1) 25 else 15)
+                val basePoints = when (task.priority) {
+                    3 -> 30
+                    2 -> 20
+                    else -> 15
+                }
+                userPrefs.awardXp(
+                    basePoints = basePoints,
+                    sourceTitle = task.title,
+                    triggerCelebration = true
+                )
             }
         }
     }
 
     fun updateTask(updatedTask: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             taskRepository.updateTask(updatedTask)
-            scheduleDayUseCase(date = LocalDate.now())
         }
     }
 
     fun deleteTask(task: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             taskRepository.deleteTask(task)
-            scheduleDayUseCase(date = LocalDate.now())
         }
     }
 
     fun restoreTask(task: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             taskRepository.insertTask(task)
-            scheduleDayUseCase(date = LocalDate.now())
         }
     }
 
@@ -154,7 +160,7 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         priority: Int = 2,
         notes: String? = null
     ) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val todayNineAm = LocalDateTime.of(LocalDate.now(), LocalTime.of(9, 0))
                 .atZone(ZoneId.systemDefault())
                 .toInstant()
@@ -173,8 +179,48 @@ class TasksViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun addVoiceParsedTask(
+        title: String,
+        targetDate: LocalDate,
+        scheduledHour: Int = 9,
+        scheduledMinute: Int = 0,
+        durationMinutes: Int = 30,
+        priority: Int = 2,
+        category: String = "Personal"
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val scheduledInstant = LocalDateTime.of(
+                targetDate,
+                LocalTime.of(scheduledHour.coerceIn(0, 23), scheduledMinute.coerceIn(0, 59))
+            ).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+            taskRepository.insertTask(
+                TaskItem(
+                    title = title.trim(),
+                    durationMinutes = durationMinutes.coerceIn(1, 240),
+                    priority = priority.coerceIn(1, 3),
+                    scheduledTime = scheduledInstant,
+                    notes = category,
+                    isCompleted = false
+                )
+            )
+            scheduleDayUseCase(date = targetDate)
+            val prioLabel = when (priority) {
+                3 -> "High Priority"
+                1 -> "Low Priority"
+                else -> "Medium"
+            }
+            val dateLabel = when (targetDate) {
+                LocalDate.now() -> "Today"
+                LocalDate.now().plusDays(1) -> "Tomorrow"
+                else -> targetDate.toString()
+            }
+            scheduleSuccessFlow.value = "Voice scheduled \"${title.trim()}\" • $dateLabel • ${durationMinutes}m • $prioLabel"
+        }
+    }
+
     fun autoScheduleToday() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             isSchedulingFlow.value = true
             val scheduled = scheduleDayUseCase(date = LocalDate.now())
             scheduleSuccessFlow.value = "Scheduled ${scheduled.size} tasks into free gaps"

@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -121,15 +122,31 @@ fun HabitLaneLogoBadge(
             .drawWithCache {
                 val w = this.size.width
                 val h = this.size.height
+                val cr = cornerRadius.toPx()
 
                 val orangeBgBrush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFFF7724), Color(0xFFF45D08), Color(0xFFE04B00)),
-                    start = Offset(w * 0.1f, h * 0.08f),
-                    end = Offset(w * 0.9f, h * 0.92f)
+                    colors = listOf(Color(0xFFFF8533), Color(0xFFFF5E0E), Color(0xFFE04800)),
+                    start = Offset(w * 0.12f, 0f),
+                    end = Offset(w * 0.88f, h)
+                )
+
+                val topGlowBrush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.28f), Color.Transparent),
+                    startY = 0f,
+                    endY = h * 0.38f
+                )
+
+                val rimBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.55f),
+                        Color.White.copy(alpha = 0.12f),
+                        Color(0x338A2500)
+                    ),
+                    startY = 0f,
+                    endY = h
                 )
 
                 // Helper to map 0..108 icon coordinates into 0..w, 0..h
-                // Centered around the 22..86 mark area so it fills the squircle with balanced padding
                 fun sx(x: Float): Float = ((x - 16f) / 76f) * w
                 fun sy(y: Float): Float = ((y - 16f) / 76f) * h
 
@@ -189,16 +206,22 @@ fun HabitLaneLogoBadge(
                     close()
                 }
 
-                val shadowColor = Color(0x337A2200)
+                val shadowColor = Color(0x386E1E00)
 
                 onDrawBehind {
                     drawRect(brush = orangeBgBrush)
+                    drawRect(brush = topGlowBrush)
                     drawPath(path = piece1Shadow, color = shadowColor)
                     drawPath(path = piece2Shadow, color = shadowColor)
                     drawPath(path = piece3Shadow, color = shadowColor)
                     drawPath(path = piece1, color = Color.White)
                     drawPath(path = piece2, color = Color.White)
                     drawPath(path = piece3, color = Color.White)
+                    drawRoundRect(
+                        brush = rimBrush,
+                        cornerRadius = CornerRadius(cr, cr),
+                        style = Stroke(width = 1.2.dp.toPx())
+                    )
                 }
             }
     )
@@ -336,8 +359,8 @@ fun CompactMetadataPill(
 }
 
 /**
- * Clean White Task Card with Surgical Left Accent Bar & Semantic Priority Badge.
- * Optimized with `remember` for date formatting and `graphicsLayer` for zero-recomposition alpha.
+ * Clean White Task Card with Circular Tinted Icon Badge, Subtle Border & Tactile Dark Timer Pill
+ * (Visual skin sampled from image_0e471811.png & image_5cf6dd36.png).
  */
 @Composable
 fun TaskTimelineCard(
@@ -345,7 +368,8 @@ fun TaskTimelineCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     isTopThree: Boolean = false,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onStartFocus: (() -> Unit)? = null
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
     val scheduledTimeString = remember(task.scheduledTime) {
@@ -353,13 +377,14 @@ fun TaskTimelineCard(
             Instant.ofEpochMilli(it).atZone(cachedZoneId).format(timeFormatter)
         }
     }
-    val subtitleString = remember(task.durationMinutes, task.notes) {
+    val subtitleString = remember(task.durationMinutes, task.notes, scheduledTimeString) {
         val cleanNotes = task.notes?.takeIf { it.isNotBlank() }
-        if (cleanNotes != null) "${task.durationMinutes} mins • $cleanNotes" else "${task.durationMinutes} mins"
+        val base = if (cleanNotes != null) "${task.durationMinutes}m • $cleanNotes" else "${task.durationMinutes} mins"
+        if (scheduledTimeString != null) "$scheduledTimeString • $base" else base
     }
 
     val rowAlpha by animateFloatAsState(
-        targetValue = if (task.isCompleted) 0.58f else 1f,
+        targetValue = if (task.isCompleted) 0.6f else 1f,
         animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "taskRowAlpha"
     )
@@ -372,9 +397,9 @@ fun TaskTimelineCard(
     }
 
     val (badgeText, badgeBg, badgeFg) = when {
-        task.isCompleted -> Triple("Completed", SoftMintPill, SoftMintText)
-        isTopThree -> Triple("★ Top 3 Focus", SoftButterPill, SoftButterText)
-        task.priority >= 3 -> Triple("● High Priority", SoftCoralPill, SoftCoralText)
+        task.isCompleted -> Triple("Done", SoftMintPill, SoftMintText)
+        isTopThree -> Triple("★ Top 3", SoftButterPill, SoftButterText)
+        task.priority >= 3 -> Triple("High", SoftCoralPill, SoftCoralText)
         task.priority == 2 -> Triple("Medium", SoftButterPill, SoftButterText)
         else -> Triple("Low", SoftMintPill, SoftMintText)
     }
@@ -384,21 +409,25 @@ fun TaskTimelineCard(
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 5.dp)
             .graphicsLayer { alpha = rowAlpha }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = WarmSunsetOrange)
             ) {
                 if (onClick != null) onClick() else onToggle()
             },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = extendedColors.surface,
-        border = BorderStroke(0.8.dp, extendedColors.divider)
+        shadowElevation = 1.dp,
+        border = BorderStroke(
+            width = if (isTopThree && !task.isCompleted) 1.2.dp else 1.dp,
+            color = if (isTopThree && !task.isCompleted) WarmSunsetOrange.copy(alpha = 0.45f) else extendedColors.divider
+        )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 15.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -406,90 +435,119 @@ fun TaskTimelineCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
+                // Circular Leading Icon Well (Visual skin from image_0e471811 & image_5cf6dd36)
                 Box(
                     modifier = Modifier
-                        .width(4.5.dp)
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(barColor)
-                )
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(badgeBg)
+                        .border(0.8.dp, barColor.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (task.isCompleted) Icons.Default.CheckCircle else Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = barColor,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(13.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
+                        Text(
+                            text = task.title,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.25).sp
+                            ),
+                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
+                            color = if (task.isCompleted) TextMutedSlate else extendedColors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
                         CompactMetadataPill(
                             text = badgeText,
                             containerColor = badgeBg,
                             contentColor = badgeFg
                         )
-                        if (scheduledTimeString != null) {
-                            Text(
-                                text = scheduledTimeString,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 11.sp,
-                                    color = TextMutedSlate
-                                )
-                            )
-                        }
                     }
 
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
                     Text(
-                        text = task.title,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold
+                        text = subtitleString,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextMutedSlate
                         ),
-                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
-                        color = if (task.isCompleted) TextMutedSlate else extendedColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-
-                    Spacer(modifier = Modifier.height(3.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Schedule,
-                            contentDescription = null,
-                            tint = TextMutedSlate,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = subtitleString,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontSize = 12.sp,
-                                color = TextMutedSlate
-                            ),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-            GoogleTasksCheckbox(
-                checked = task.isCompleted,
-                onCheckedChange = onToggle,
-                checkedColor = VividEmerald,
-                uncheckedBorderColor = barColor
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!task.isCompleted && onStartFocus != null) {
+                    // High-contrast dark obsidian capsule pill (sampled from image_0e471811.png "4:30 PM" pill)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = DeepInk,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(color = WarmSunsetOrange)
+                            ) { onStartFocus() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Start ${task.durationMinutes}m Timer",
+                                tint = WarmSunsetOrange,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Text(
+                                text = "${task.durationMinutes}m",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                GoogleTasksCheckbox(
+                    checked = task.isCompleted,
+                    onCheckedChange = onToggle,
+                    checkedColor = VividEmerald,
+                    uncheckedBorderColor = barColor
+                )
+            }
         }
     }
 }
 
 /**
- * Clean White TimeBlock Card with Surgical Left Accent Bar.
+ * Clean White TimeBlock Card with Circular Tinted Icon Badge & Obsidian Time Pill.
  */
 @Composable
 fun FixedBlockTimelineCard(
@@ -503,6 +561,9 @@ fun FixedBlockTimelineCard(
         val endTime = Instant.ofEpochMilli(timeBlock.endTimestamp).atZone(cachedZoneId).format(timeRangeFormatter)
         "$startTime – $endTime"
     }
+    val startTimeShort = remember(timeBlock.startTimestamp) {
+        Instant.ofEpochMilli(timeBlock.startTimestamp).atZone(cachedZoneId).format(timeRangeFormatter)
+    }
     val durationMinutes = remember(timeBlock.startTimestamp, timeBlock.endTimestamp) {
         ((timeBlock.endTimestamp - timeBlock.startTimestamp) / 60_000L).coerceAtLeast(1L)
     }
@@ -510,13 +571,12 @@ fun FixedBlockTimelineCard(
     val isExternalCal = !timeBlock.isLocalOnly
     val barColor = if (isExternalCal) RoyalBlueAccent else WarmSunsetOrange
     val pillBg = if (isExternalCal) SoftLavenderPill else SoftButterPill
-    val pillFg = if (isExternalCal) RoyalBlueAccent else SoftButterText
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 5.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -525,14 +585,15 @@ fun FixedBlockTimelineCard(
                     ) { onClick() }
                 } else Modifier
             ),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = extendedColors.surface,
-        border = BorderStroke(0.8.dp, extendedColors.divider)
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, extendedColors.divider)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 15.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -542,40 +603,40 @@ fun FixedBlockTimelineCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(4.5.dp)
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(barColor)
-                )
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(pillBg)
+                        .border(0.8.dp, barColor.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Schedule,
+                        contentDescription = null,
+                        tint = barColor,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(13.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = timeBlock.category.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp,
-                            color = barColor
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = timeBlock.title,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.25).sp
                         ),
                         color = extendedColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = timeRangeText,
+                        text = "${timeBlock.category} • $timeRangeText (${durationMinutes}m)",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = TextMutedSlate
                         ),
                         maxLines = 1,
@@ -584,19 +645,29 @@ fun FixedBlockTimelineCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-            CompactMetadataPill(
-                text = if (isExternalCal) "Cal • ${durationMinutes}m" else "${durationMinutes}m",
-                containerColor = pillBg,
-                contentColor = pillFg
-            )
+            // High-contrast dark obsidian time pill (matching image_0e471811.png)
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = DeepInk
+            ) {
+                Text(
+                    text = startTimeShort,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    ),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }
 
 /**
- * Clean White Routine Row in Timeline with Deep Charcoal Play Action Button.
+ * Clean White Routine Row in Timeline with Circular Icon Badge & Deep Charcoal Action Pill.
  */
 @Composable
 fun RoutineTimelineRow(
@@ -611,24 +682,26 @@ fun RoutineTimelineRow(
     }
     val isCompleted = routine.totalSteps > 0 && routine.completedSteps >= routine.totalSteps
     val barColor = if (isCompleted) VividEmerald else WarmSunsetOrange
+    val badgeBg = if (isCompleted) SoftMintPill else SoftButterPill
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 5.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = WarmSunsetOrange)
             ) { onClick() },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = extendedColors.surface,
-        border = BorderStroke(0.8.dp, extendedColors.divider)
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, extendedColors.divider)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 15.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -638,40 +711,40 @@ fun RoutineTimelineRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(4.5.dp)
-                        .height(42.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(barColor)
-                )
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(badgeBg)
+                        .border(0.8.dp, barColor.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (isCompleted) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        tint = barColor,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(13.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = routine.category.uppercase(),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp,
-                            color = barColor
-                        )
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = routine.title,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.25).sp
                         ),
                         color = extendedColors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = "$timeStr • ${routine.completedSteps}/${routine.totalSteps} steps • ${routine.durationText}",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = TextMutedSlate
                         ),
                         maxLines = 1,
@@ -682,26 +755,37 @@ fun RoutineTimelineRow(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(if (isCompleted) SoftMintPill else DeepInk),
-                contentAlignment = Alignment.Center
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = if (isCompleted) SoftMintPill else DeepInk
             ) {
-                Icon(
-                    imageVector = if (isCompleted) Icons.Default.CheckCircle else Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Open Routine",
-                    tint = if (isCompleted) SoftMintText else Color.White,
-                    modifier = Modifier.size(16.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = if (isCompleted) "Done" else "Start",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        ),
+                        color = if (isCompleted) SoftMintText else Color.White
+                    )
+                    Icon(
+                        imageVector = if (isCompleted) Icons.Default.CheckCircle else Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = "Open Routine",
+                        tint = if (isCompleted) SoftMintText else Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Clean White Habit Card in Timeline with Emerald Accent Bar.
+ * Clean White Habit Card in Timeline with Circular Emerald Badge.
  */
 @Composable
 fun HabitTimelineRow(
@@ -713,7 +797,7 @@ fun HabitTimelineRow(
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
     val habitAlpha by animateFloatAsState(
-        targetValue = if (isCompleted) 0.58f else 1f,
+        targetValue = if (isCompleted) 0.6f else 1f,
         animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
         label = "habitRowAlpha"
     )
@@ -723,21 +807,22 @@ fun HabitTimelineRow(
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 5.dp)
             .graphicsLayer { alpha = habitAlpha }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = VividEmerald)
             ) {
                 if (onClick != null) onClick() else onToggle()
             },
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = extendedColors.surface,
-        border = BorderStroke(0.8.dp, extendedColors.divider)
+        shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, extendedColors.divider)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 15.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -747,20 +832,29 @@ fun HabitTimelineRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(4.5.dp)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(VividEmerald)
-                )
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(SoftMintPill)
+                        .border(0.8.dp, VividEmerald.copy(alpha = 0.25f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = VividEmerald,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(13.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = habit.title,
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.25).sp
                         ),
                         textDecoration = if (isCompleted) TextDecoration.LineThrough else null,
                         color = if (isCompleted) TextMutedSlate else extendedColors.textPrimary,
@@ -772,6 +866,7 @@ fun HabitTimelineRow(
                         text = if (habit.streakCount > 0) "🔥 ${habit.streakCount} day streak • Daily habit" else "Daily habit • 15 mins",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = TextMutedSlate
                         ),
                         maxLines = 1,

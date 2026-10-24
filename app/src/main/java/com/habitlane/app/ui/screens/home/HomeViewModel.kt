@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ data class HomeUiState(
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val soundAndHapticsEnabled: Boolean = true,
     val momentum: MomentumState = MomentumState(),
+    val selectedDate: LocalDate = LocalDate.now(),
     val completionPercentage: Int = 0,
     val tasksCountText: String = "0/0",
     val habitsCountText: String = "0/0",
@@ -83,6 +85,7 @@ data class HomeUiState(
 }
 
 private data class TimelineResult(
+    val selectedDate: LocalDate,
     val entries: List<TimelineEntry>,
     val todayTasks: List<TaskItem>,
     val yesterdayUnfinished: List<TaskItem>,
@@ -95,6 +98,7 @@ private data class TimelineResult(
 )
 
 private data class SubBundle1(
+    val selectedDate: LocalDate,
     val timeline: List<TimelineEntry>,
     val todayTasks: List<TaskItem>,
     val habits: List<Pair<Habit, Boolean>>,
@@ -124,6 +128,7 @@ private data class UserPrefsSnapshot(
     val momentum: MomentumState
 )
 
+@OptIn( kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = HabitLaneDatabase.getDatabase(application)
@@ -139,6 +144,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = application.getSharedPreferences("habitlane_prefs", Context.MODE_PRIVATE)
     private val KEY_ROLLOVER_DISMISSED_DATE = "key_rollover_dismissed_date"
 
+    private val selectedDateFlow = MutableStateFlow(LocalDate.now())
     private val isShiftingFlow = MutableStateFlow(false)
     private val isSyncingCalendarFlow = MutableStateFlow(false)
     private val syncMessageFlow = MutableStateFlow<String?>(null)
@@ -150,13 +156,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         userPrefs.evaluateDailyStreakAndShields()
-        val today = LocalDate.now()
         val zoneId = ZoneId.systemDefault()
-        val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
-        val endOfDay = LocalDateTime.of(today, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
 
         val tasksFlow = taskRepository.getAllTasksFlow()
-        val blocksFlow = timeBlockRepository.getTimeBlocksInRangeFlow(startOfDay, endOfDay)
+        val blocksFlow = selectedDateFlow.flatMapLatest { date ->
+            val start = LocalDateTime.of(date, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val end = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+            timeBlockRepository.getTimeBlocksInRangeFlow(start, end)
+        }
         val protocolsFlow = careRepository.getAllProtocolsFlow()
         val routineStepsFlow = db.routineStepDao().getAllStepsFlow()
 
@@ -184,28 +191,39 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        val habitsWithLogsFlow = combine(
-            db.habitDao().getAllHabitsFlow(),
-            db.habitLogDao().getLogsForDateFlow(startOfDay, endOfDay)
-        ) { habitsList, todayLogs ->
-            val completedHabitIds = todayLogs.map { it.habitId }.toSet()
-            habitsList.map { habit ->
-                habit to (habit.id in completedHabitIds)
+        val habitsWithLogsFlow = selectedDateFlow.flatMapLatest { date ->
+            val start = LocalDateTime.of(date, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val end = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+            combine(
+                db.habitDao().getAllHabitsFlow(),
+                db.habitLogDao().getLogsForDateFlow(start, end)
+            ) { habitsList, todayLogs ->
+                val completedHabitIds = todayLogs.map { it.habitId }.toSet()
+                habitsList.map { habit ->
+                    habit to (habit.id in completedHabitIds)
+                }
             }
         }
 
         val timelineWithCapacityFlow = combine(
+            selectedDateFlow,
             tasksFlow,
             blocksFlow,
             routinesWithStepsFlow,
             habitsWithLogsFlow
-        ) { allTasks, blocks, routinesList, habitsList ->
+        ) { activeDate, allTasks, blocks, routinesList, habitsList ->
+            val startOfDay = LocalDateTime.of(activeDate, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val endOfDay = LocalDateTime.of(activeDate, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+            val realTodayStart = LocalDateTime.of(LocalDate.now(), LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+
             val yesterdayUnfinished = allTasks.filter { task ->
-                !task.isCompleted && task.scheduledTime != null && task.scheduledTime < startOfDay
+                !task.isCompleted && task.scheduledTime != null && task.scheduledTime < realTodayStart
             }
 
+            val isRealToday = activeDate == LocalDate.now()
             val todayTasks = allTasks.filter { task ->
-                task.scheduledTime == null || (task.scheduledTime >= startOfDay && task.scheduledTime <= endOfDay)
+                (isRealToday && task.scheduledTime == null) ||
+                    (task.scheduledTime != null && task.scheduledTime in startOfDay..endOfDay)
             }
 
             val (pinnedAllDayBlocks, normalBlocks) = blocks.partition { block ->
@@ -273,6 +291,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             TimelineResult(
+                selectedDate = activeDate,
                 entries = sortedEntries,
                 todayTasks = todayTasks,
                 yesterdayUnfinished = yesterdayUnfinished,
@@ -285,24 +304,29 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        val careStatusFlow = combine(
-            protocolsFlow,
-            db.careProtocolDao().getLogsForDateFlow(startOfDay, endOfDay)
-        ) { protocols, todayCareLogs ->
-            val countsByProtocol = todayCareLogs.groupingBy { it.protocolId }.eachCount()
-            protocols.map { protocol ->
-                val taken = countsByProtocol[protocol.id] ?: 0
-                val target = protocol.timesPerDay.coerceAtLeast(1)
-                CareStatus(
-                    protocol = protocol,
-                    isCompletedToday = taken >= target,
-                    dosesTakenToday = taken
-                )
+        val careStatusFlow = selectedDateFlow.flatMapLatest { date ->
+            val start = LocalDateTime.of(date, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
+            val end = LocalDateTime.of(date, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
+            combine(
+                protocolsFlow,
+                db.careProtocolDao().getLogsForDateFlow(start, end)
+            ) { protocols, todayCareLogs ->
+                val countsByProtocol = todayCareLogs.groupingBy { it.protocolId }.eachCount()
+                protocols.map { protocol ->
+                    val taken = countsByProtocol[protocol.id] ?: 0
+                    val target = protocol.timesPerDay.coerceAtLeast(1)
+                    CareStatus(
+                        protocol = protocol,
+                        isCompletedToday = taken >= target,
+                        dosesTakenToday = taken
+                    )
+                }
             }
         }
 
         val subBundle1 = combine(timelineWithCapacityFlow, habitsWithLogsFlow, routineStepsFlow) { res, habits, steps ->
             SubBundle1(
+                selectedDate = res.selectedDate,
                 timeline = res.entries,
                 todayTasks = res.todayTasks,
                 habits = habits,
@@ -366,6 +390,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 themeMode = userSnapshot.themeMode,
                 soundAndHapticsEnabled = userSnapshot.soundAndHapticsEnabled,
                 momentum = userSnapshot.momentum,
+                selectedDate = b1.selectedDate,
                 completionPercentage = calculatedPercentage,
                 tasksCountText = "$completedTasks/$totalTasks",
                 habitsCountText = "$completedHabits/$totalHabits",
@@ -398,7 +423,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         )
 
         viewModelScope.launch(Dispatchers.IO) {
-            scheduleDayUseCase(date = today)
+            scheduleDayUseCase(date = LocalDate.now())
             try {
                 db.careProtocolDao().getProtocolById(1L)?.let {
                     if (!it.timeOfDay.isNullOrBlank()) {
@@ -408,6 +433,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             } catch (_: Exception) {
             }
         }
+    }
+
+    fun selectDate(date: LocalDate) {
+        selectedDateFlow.value = date
     }
 
     fun updateUserName(newName: String) {
@@ -421,6 +450,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSoundAndHaptics(enabled: Boolean) {
         userPrefs.setSoundAndHapticsEnabled(enabled)
         soundManager.setSoundEnabled(enabled)
+    }
+
+    fun logout() {
+        userPrefs.logout()
     }
 
     fun wipeAllData() {
@@ -476,13 +509,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTask(task: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val markingDone = !task.isCompleted
             val updated = task.copy(isCompleted = markingDone)
             taskRepository.updateTask(updated)
             if (markingDone) {
-                val basePoints = if (task.priority == 1) 25 else 15
-                val earned = userPrefs.awardXp(basePoints)
+                val basePoints = when (task.priority) {
+                    3 -> 30
+                    2 -> 20
+                    else -> 15
+                }
+                val earned = userPrefs.awardXp(
+                    basePoints = basePoints,
+                    sourceTitle = task.title,
+                    triggerCelebration = true
+                )
                 val completedIds = uiState.value.todayTasks
                     .filter { it.isCompleted || it.id == task.id }
                     .map { it.id }
@@ -499,35 +540,32 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTask(taskId: Long) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val task = taskRepository.getTaskById(taskId) ?: return@launch
             toggleTask(task)
         }
     }
 
     fun updateTask(updatedTask: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             taskRepository.updateTask(updatedTask)
-            scheduleDayUseCase(date = LocalDate.now())
         }
     }
 
     fun deleteTask(task: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             taskRepository.deleteTask(task)
-            scheduleDayUseCase(date = LocalDate.now())
         }
     }
 
     fun restoreTask(task: TaskItem) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             taskRepository.insertTask(task)
-            scheduleDayUseCase(date = LocalDate.now())
         }
     }
 
     fun toggleHabit(habit: Habit) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val today = LocalDate.now()
             val zoneId = ZoneId.systemDefault()
             val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
@@ -542,32 +580,36 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val newStreak = habit.streakCount + 1
                 val newBest = maxOf(habit.bestStreak, newStreak)
                 db.habitDao().updateHabit(habit.copy(streakCount = newStreak, bestStreak = newBest))
-                userPrefs.awardXp(20)
+                userPrefs.awardXp(
+                    basePoints = 20,
+                    sourceTitle = "Habit: ${habit.title}",
+                    triggerCelebration = true
+                )
             }
         }
     }
 
     fun updateHabit(updatedHabit: Habit) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             db.habitDao().updateHabit(updatedHabit)
         }
     }
 
     fun deleteHabit(habit: Habit) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             db.habitLogDao().deleteLogsForHabit(habit.id)
             db.habitDao().deleteHabitById(habit.id)
         }
     }
 
     fun restoreHabit(habit: Habit) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             db.habitDao().insertHabit(habit)
         }
     }
 
     fun deleteRoutine(routineId: Long) {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             db.routineStepDao().deleteStepsForRoutine(routineId)
             db.routineDao().deleteRoutineById(routineId)
         }
@@ -586,11 +628,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
             if (currentTaken < targetDoses) {
                 careRepository.logCareCompletion(protocolId, System.currentTimeMillis())
-                userPrefs.awardXp(15)
+                val earnedXp = userPrefs.awardXp(
+                    basePoints = 15,
+                    sourceTitle = protocol.title,
+                    triggerCelebration = true
+                )
                 syncMessageFlow.value = if (targetDoses > 1) {
-                    "${protocol.title}: Dose ${currentTaken + 1}/$targetDoses logged (+15 XP)"
+                    "${protocol.title}: Dose ${currentTaken + 1}/$targetDoses logged (+$earnedXp XP)"
                 } else {
-                    "${protocol.title} marked taken (+15 XP)"
+                    "${protocol.title} marked taken (+$earnedXp XP)"
                 }
             } else {
                 careRepository.deleteLogForDate(protocolId, startOfDay, endOfDay)
@@ -719,7 +765,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun quickAddTask(title: String, durationMinutes: Int, priority: Int = 2) {
         viewModelScope.launch {
-            val todayNineAm = LocalDateTime.of(LocalDate.now(), LocalTime.of(9, 0))
+            val activeDate = selectedDateFlow.value
+            val targetNineAm = LocalDateTime.of(activeDate, LocalTime.of(9, 0))
                 .atZone(ZoneId.systemDefault())
                 .toInstant()
                 .toEpochMilli()
@@ -728,11 +775,53 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     title = title.trim(),
                     durationMinutes = durationMinutes,
                     priority = priority,
-                    scheduledTime = todayNineAm,
+                    scheduledTime = targetNineAm,
                     isCompleted = false
                 )
             )
-            scheduleDayUseCase(date = LocalDate.now())
+            scheduleDayUseCase(date = activeDate)
+            syncMessageFlow.value = "Added task \"${title.trim()}\" (${durationMinutes}m)"
+        }
+    }
+
+    fun addVoiceParsedTask(
+        title: String,
+        targetDate: LocalDate,
+        scheduledHour: Int = 9,
+        scheduledMinute: Int = 0,
+        durationMinutes: Int = 30,
+        priority: Int = 2,
+        category: String = "Personal"
+    ) {
+        viewModelScope.launch {
+            val scheduledInstant = LocalDateTime.of(
+                targetDate,
+                LocalTime.of(scheduledHour.coerceIn(0, 23), scheduledMinute.coerceIn(0, 59))
+            ).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+            taskRepository.insertTask(
+                TaskItem(
+                    title = title.trim(),
+                    durationMinutes = durationMinutes.coerceIn(1, 240),
+                    priority = priority.coerceIn(1, 3),
+                    scheduledTime = scheduledInstant,
+                    notes = category,
+                    isCompleted = false
+                )
+            )
+            selectedDateFlow.value = targetDate
+            scheduleDayUseCase(date = targetDate)
+            val prioLabel = when (priority) {
+                3 -> "High Priority"
+                1 -> "Low Priority"
+                else -> "Medium"
+            }
+            val dateLabel = when (targetDate) {
+                LocalDate.now() -> "Today"
+                LocalDate.now().plusDays(1) -> "Tomorrow"
+                else -> targetDate.toString()
+            }
+            syncMessageFlow.value = "Voice scheduled \"${title.trim()}\" • $dateLabel • ${durationMinutes}m • $prioLabel"
         }
     }
 
@@ -745,7 +834,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         category: String = "Personal"
     ) {
         viewModelScope.launch {
-            val date = LocalDate.now()
+            val date = selectedDateFlow.value
             val zoneId = ZoneId.systemDefault()
             val startTime = LocalDateTime.of(date, LocalTime.of(startHour, startMinute)).atZone(zoneId).toInstant().toEpochMilli()
             val endTime = startTime + (durationMinutes * 60 * 1000L)
@@ -761,34 +850,56 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
             scheduleDayUseCase(date = date)
+            syncMessageFlow.value = "Added time block \"${title.trim()}\""
+        }
+    }
+
+    fun addHabit(
+        title: String,
+        frequency: String = "DAILY",
+        colorHex: String = "#10B981",
+        iconName: String = "check"
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            db.habitDao().insertHabit(
+                Habit(
+                    title = title.trim(),
+                    frequency = frequency,
+                    colorHex = colorHex,
+                    iconName = iconName,
+                    streakCount = 0,
+                    bestStreak = 0
+                )
+            )
+            syncMessageFlow.value = "Added habit \"${title.trim()}\""
         }
     }
 
     fun updateTimeBlock(updatedBlock: TimeBlock) {
         viewModelScope.launch {
             db.timeBlockDao().updateTimeBlock(updatedBlock)
-            scheduleDayUseCase(date = LocalDate.now())
+            scheduleDayUseCase(date = selectedDateFlow.value)
         }
     }
 
     fun deleteTimeBlock(timeBlock: TimeBlock) {
         viewModelScope.launch {
             timeBlockRepository.deleteTimeBlock(timeBlock)
-            scheduleDayUseCase(date = LocalDate.now())
+            scheduleDayUseCase(date = selectedDateFlow.value)
         }
     }
 
     fun restoreTimeBlock(timeBlock: TimeBlock) {
         viewModelScope.launch {
             timeBlockRepository.insertTimeBlock(timeBlock)
-            scheduleDayUseCase(date = LocalDate.now())
+            scheduleDayUseCase(date = selectedDateFlow.value)
         }
     }
 
     fun deleteTimeBlockById(id: Long) {
         viewModelScope.launch {
             timeBlockRepository.deleteTimeBlockById(id)
-            scheduleDayUseCase(date = LocalDate.now())
+            scheduleDayUseCase(date = selectedDateFlow.value)
         }
     }
 
@@ -819,6 +930,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
             }
+            syncMessageFlow.value = "Created routine \"${title.trim()}\""
         }
     }
 }

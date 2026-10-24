@@ -7,42 +7,48 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.NightlightRound
 import androidx.compose.material.icons.filled.PendingActions
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -56,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,9 +70,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -77,13 +85,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.habitlane.app.data.local.UserPreferencesManager
+import com.habitlane.app.data.local.XpGainRewardEvent
 import com.habitlane.app.data.local.entity.Habit
 import com.habitlane.app.data.local.entity.TaskItem
 import com.habitlane.app.data.local.entity.TimeBlock
+import com.habitlane.app.data.repository.DailyQuotesRepository
 import com.habitlane.app.service.calendar.rememberCalendarPermissionLauncher
 import com.habitlane.app.ui.components.CreateRoutineSheet
 import com.habitlane.app.ui.components.CreateTimeBlockSheet
+import com.habitlane.app.ui.components.DailyQuoteHomeCard
+import com.habitlane.app.ui.components.DailyQuoteModal
 import com.habitlane.app.ui.components.EditHabitSheet
 import com.habitlane.app.ui.components.EditTaskSheet
 import com.habitlane.app.ui.components.EditTimeBlockSheet
@@ -92,7 +107,6 @@ import com.habitlane.app.ui.components.FixedBlockTimelineCard
 import com.habitlane.app.ui.components.GoogleQuickAddSheet
 import com.habitlane.app.ui.components.HabitLaneLogoBadge
 import com.habitlane.app.ui.components.HabitTimelineRow
-import com.habitlane.app.ui.components.MomentumRitualBanner
 import com.habitlane.app.ui.components.MorningRolloverCard
 import com.habitlane.app.ui.components.MorningTopThreeSheet
 import com.habitlane.app.ui.components.QuickAddMenuSheet
@@ -102,8 +116,11 @@ import com.habitlane.app.ui.components.SettingsSheet
 import com.habitlane.app.ui.components.SwipeToDeleteRow
 import com.habitlane.app.ui.components.TaskTimelineCard
 import com.habitlane.app.ui.components.TimelineEntry
+import com.habitlane.app.ui.components.XpElixirCelebrationModal
 import com.habitlane.app.ui.screens.care.AddMedicationSheet
 import com.habitlane.app.ui.screens.care.MorningMedsStrip
+import com.habitlane.app.ui.screens.onboarding.PostSignInSetupWizard
+import com.habitlane.app.ui.theme.AmberGold
 import com.habitlane.app.ui.theme.DeepInk
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.RoyalBlueAccent
@@ -119,11 +136,14 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 private enum class HomeStreamFilter(val label: String) {
-    ALL("All"),
     TODO("To Do"),
-    DONE("Completed")
+    IN_PROGRESS("Scheduled"),
+    DONE("Completed"),
+    ALL("All")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -132,7 +152,10 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = viewModel(),
     onRoutineClick: (RoutineItemData) -> Unit = {},
-    onNavigateToInsights: () -> Unit = {}
+    onNavigateToInsights: () -> Unit = {},
+    onOpenQuickAdd: () -> Unit = {},
+    onFocusTask: (TaskItem) -> Unit = {},
+    onOpenVoiceAssistant: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val extendedColors = HabitLaneTheme.extendedColors
@@ -145,7 +168,24 @@ fun HomeScreen(
     val today = remember { LocalDate.now() }
     val weekDays = remember {
         val startOfWeek = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        (0..5).map { startOfWeek.plusDays(it.toLong()) }
+        (0..6).map { startOfWeek.plusDays(it.toLong()) }
+    }
+
+    // Daily Quote state — automatically shows 1 quote per day when opening the app
+    var currentQuoteIndex by remember {
+        mutableIntStateOf(DailyQuotesRepository.getIndexForDate(today))
+    }
+    val currentQuote = remember(currentQuoteIndex) {
+        DailyQuotesRepository.getQuoteByIndex(currentQuoteIndex)
+    }
+    var showDailyQuoteModal by remember {
+        mutableStateOf(DailyQuotesRepository.shouldAutoShowDailyQuoteToday(context, today))
+    }
+
+    LaunchedEffect(showDailyQuoteModal) {
+        if (showDailyQuoteModal) {
+            DailyQuotesRepository.markDailyQuoteShownToday(context, today)
+        }
     }
 
     val requestCalendarPermission = rememberCalendarPermissionLauncher { isGranted ->
@@ -167,7 +207,10 @@ fun HomeScreen(
     var showShiftMenu by remember { mutableStateOf(false) }
     var showMorningTopThreeSheet by remember { mutableStateOf(false) }
     var showEveningReviewSheet by remember { mutableStateOf(false) }
+    var showXpElixirPreviewModal by remember { mutableStateOf(false) }
+    var showPersonalizeWizardDialog by remember { mutableStateOf(false) }
     var selectedStreamFilter by remember { mutableStateOf(HomeStreamFilter.ALL) }
+    val userPrefs = remember { UserPreferencesManager.getInstance(context) }
 
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
     var editingTimeBlock by remember { mutableStateOf<TimeBlock?>(null) }
@@ -177,6 +220,80 @@ fun HomeScreen(
         uiState.syncMessage?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.clearSyncMessage()
+        }
+    }
+
+    if (showDailyQuoteModal) {
+        DailyQuoteModal(
+            initialQuoteIndex = currentQuoteIndex,
+            onDismiss = { showDailyQuoteModal = false }
+        )
+    }
+
+    if (showXpElixirPreviewModal) {
+        val levelInfo = uiState.momentum.levelInfo
+        val activeTier = uiState.momentum.activeFlaskTier.coerceIn(1, 3)
+        val previewMultiplier = when (activeTier) {
+            3 -> 3.0f
+            2 -> 2.0f
+            else -> 1.5f
+        }
+        XpElixirCelebrationModal(
+            event = XpGainRewardEvent(
+                xpEarned = (25 * previewMultiplier).toInt(),
+                baseXp = 25,
+                multiplier = previewMultiplier,
+                flaskTier = activeTier,
+                comboCountToday = uiState.momentum.comboCountToday,
+                sourceTitle = "Task & Timer +XP Multiplier",
+                previousLevel = levelInfo.level,
+                newLevelInfo = levelInfo,
+                boostExpiresAtMillis = System.currentTimeMillis() + 30 * 60_000L
+            ),
+            onDismiss = { showXpElixirPreviewModal = false }
+        )
+    }
+
+    if (showPersonalizeWizardDialog) {
+        Dialog(
+            onDismissRequest = { showPersonalizeWizardDialog = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            PostSignInSetupWizard(
+                initialName = uiState.userName,
+                onCompleteSetup = { finalName, archetype, focusDurationMins, dailyGoal, wakeUp, includeRoutineTemplates, initialMedicines ->
+                    userPrefs.saveSetupWizardPreferences(
+                        name = finalName,
+                        focusArchetype = archetype,
+                        focusDurationMins = focusDurationMins,
+                        dailyTaskGoal = dailyGoal,
+                        wakeUpTime = wakeUp
+                    )
+                    initialMedicines.forEach { med ->
+                        viewModel.addMedication(
+                            name = med.name,
+                            dosage = med.dosage,
+                            frequencyType = com.habitlane.app.data.local.entity.FrequencyType.DAILY,
+                            timesPerDay = 1,
+                            doseTimes = listOf(med.doseTime),
+                            intervalDays = null,
+                            guidance = med.guidance
+                        )
+                    }
+                    if (includeRoutineTemplates) {
+                        viewModel.seedDefaultData()
+                    }
+                    showPersonalizeWizardDialog = false
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            "Updated plan for $finalName • $dailyGoal tasks/day"
+                        )
+                    }
+                }
+            )
         }
     }
 
@@ -191,6 +308,14 @@ fun HomeScreen(
             onResetAndWipeAllData = {
                 viewModel.wipeAllData()
                 showSettingsSheet = false
+            },
+            onOpenSetupWizard = {
+                showSettingsSheet = false
+                showPersonalizeWizardDialog = true
+            },
+            onLogout = {
+                showSettingsSheet = false
+                viewModel.logout()
             },
             onDismiss = { showSettingsSheet = false }
         )
@@ -259,6 +384,9 @@ fun HomeScreen(
                         viewModel.restoreTask(toDelete)
                     }
                 }
+            },
+            onStartFocus = { updatedTask ->
+                onFocusTask(updatedTask)
             }
         )
     }
@@ -315,7 +443,8 @@ fun HomeScreen(
 
     val totalTasksCount = uiState.todayTasks.size
     val completedTasksCount = uiState.todayTasks.count { it.isCompleted }
-    val pendingTasksCount = totalTasksCount - completedTasksCount
+    val pendingTasksCount = (totalTasksCount - completedTasksCount).coerceAtLeast(0)
+    val scheduledBlocksCount = uiState.timelineEntries.count { it is TimelineEntry.BlockEntry || it is TimelineEntry.RoutineEntry }
 
     val filteredTimelineEntries = remember(uiState.timelineEntries, selectedStreamFilter) {
         when (selectedStreamFilter) {
@@ -325,7 +454,15 @@ fun HomeScreen(
                     is TimelineEntry.TaskEntry -> !entry.task.isCompleted
                     is TimelineEntry.HabitEntry -> !entry.isCompleted
                     is TimelineEntry.RoutineEntry -> entry.routine.completedSteps < entry.routine.totalSteps || entry.routine.totalSteps == 0
+                    is TimelineEntry.BlockEntry -> false
+                }
+            }
+            HomeStreamFilter.IN_PROGRESS -> uiState.timelineEntries.filter { entry ->
+                when (entry) {
+                    is TimelineEntry.TaskEntry -> !entry.task.isCompleted && entry.task.scheduledTime != null
                     is TimelineEntry.BlockEntry -> true
+                    is TimelineEntry.RoutineEntry -> true
+                    is TimelineEntry.HabitEntry -> !entry.isCompleted
                 }
             }
             HomeStreamFilter.DONE -> uiState.timelineEntries.filter { entry ->
@@ -339,135 +476,131 @@ fun HomeScreen(
         }
     }
 
+    val animatedProgress by animateFloatAsState(
+        targetValue = (uiState.completionPercentage / 100f).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "homeRingProgress"
+    )
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = extendedColors.canvas,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showQuickAddMenu = true },
-                containerColor = WarmSunsetOrange,
-                contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier
-                    .padding(bottom = 88.dp)
-                    .shadow(elevation = 10.dp, shape = CircleShape)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Quick Add")
-            }
-        }
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 130.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding)
+                .windowInsetsPadding(WindowInsets.statusBars),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 146.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            // ── Clean Editorial Header (Inspired by Things 3, Apple Fitness & Reference Images) ──
-            item(key = "hero_header") {
-                val formattedDate = remember(today) {
-                    today.format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.getDefault()))
-                }
+            // ── 1. Top Greeting Bar + Big Inspiring Headline (Inspired by `image_893d531f.png`) ──
+            item(key = "home_greeting_and_headline") {
                 val greetingPrefix = remember {
                     val hour = LocalTime.now().hour
                     when {
-                        hour < 12 -> "Good morning"
-                        hour < 17 -> "Good afternoon"
-                        else -> "Good evening"
+                        hour < 12 -> "Good Morning"
+                        hour < 17 -> "Good Afternoon"
+                        else -> "Good Evening"
                     }
                 }
-                val animatedProgress by animateFloatAsState(
-                    targetValue = (uiState.completionPercentage / 100f).coerceIn(0f, 1f),
-                    animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
-                    label = "dailyMomentumProgress"
-                )
 
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // 1. Top Bar: Pure Orange Squircle Logo + Formatted Date + Subtle Streak/Add/Profile
+                    // Top Row: Avatar/Logo + Greeting/Name on Left | Voice AI + Quote + Profile on Right
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             HabitLaneLogoBadge(
-                                size = 42.dp,
-                                cornerRadius = 13.dp,
+                                size = 44.dp,
+                                cornerRadius = 22.dp,
                                 modifier = Modifier.clickable { onNavigateToInsights() }
                             )
 
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(
-                                    text = formattedDate,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp
+                                    text = greetingPrefix,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
                                     ),
-                                    color = TextMutedSlate
+                                    color = DeepInk
                                 )
                                 Text(
-                                    text = "$greetingPrefix, ${uiState.userName.ifBlank { "Friend" }}",
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 21.sp,
-                                        letterSpacing = (-0.5).sp
+                                    text = uiState.userName.ifBlank { "Olivia Reed" },
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp
                                     ),
-                                    color = extendedColors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    color = TextMutedSlate
                                 )
                             }
                         }
 
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Subtle Streak Pill (Taps through to Insights)
+                            // Circular Voice AI Button (Warm Sunset Orange filled circle)
                             Surface(
                                 shape = CircleShape,
-                                color = extendedColors.surface,
-                                border = BorderStroke(0.8.dp, extendedColors.divider),
+                                color = WarmSunsetOrange,
+                                shadowElevation = 4.dp,
                                 modifier = Modifier
+                                    .size(42.dp)
                                     .clip(CircleShape)
-                                    .clickable { onNavigateToInsights() }
+                                    .clickable { onOpenVoiceAssistant() }
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.Default.LocalFireDepartment,
-                                        contentDescription = "Streak",
-                                        tint = WarmSunsetOrange,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "${uiState.momentum.streakDays}d",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = extendedColors.textPrimary,
-                                        fontSize = 11.sp
+                                        imageVector = Icons.Default.Mic,
+                                        contentDescription = "Voice AI Task",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
 
-                            // Subtle Profile/Settings Avatar Button
+                            // Circular Daily Quote Button (Opens Full-Screen Daily Quote Modal)
                             Surface(
                                 shape = CircleShape,
-                                color = extendedColors.surface,
-                                border = BorderStroke(0.8.dp, extendedColors.divider),
+                                color = Color.White,
+                                shadowElevation = 2.dp,
+                                border = BorderStroke(0.8.dp, Color(0xFFECEFF5)),
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(42.dp)
+                                    .clip(CircleShape)
+                                    .clickable { showDailyQuoteModal = true }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.FormatQuote,
+                                        contentDescription = "Daily Quote",
+                                        tint = DeepInk,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+
+                            // Circular Profile & Settings Button
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                shadowElevation = 2.dp,
+                                border = BorderStroke(0.8.dp, Color(0xFFECEFF5)),
+                                modifier = Modifier
+                                    .size(42.dp)
                                     .clip(CircleShape)
                                     .clickable { showSettingsSheet = true }
                             ) {
@@ -475,322 +608,512 @@ fun HomeScreen(
                                     Icon(
                                         imageVector = Icons.Default.Person,
                                         contentDescription = "Profile & Settings",
-                                        tint = extendedColors.textPrimary,
-                                        modifier = Modifier.size(17.dp)
+                                        tint = DeepInk,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
                             }
                         }
                     }
 
-                    // 2. Sleek Daily Momentum Bar: Single thin, elegant progress line beneath the greeting
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = extendedColors.surface,
-                        border = BorderStroke(0.8.dp, extendedColors.divider),
+                    // Inspiring Display Title + Calendar/Shift Pill
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = "Let's Make\nToday Productive",
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 28.sp,
+                                lineHeight = 34.sp,
+                                letterSpacing = (-0.6).sp
+                            ),
+                            color = DeepInk
+                        )
+
+                        // Clean White Pill Button (Inspired by `[📅 Calendar]` pill in `image_893d531f.png`)
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color.White,
+                            shadowElevation = 2.dp,
+                            border = BorderStroke(0.8.dp, Color(0xFFECEFF5)),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable(enabled = !uiState.isSyncingCalendar) {
+                                    requestCalendarPermission()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (uiState.isSyncingCalendar) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                        color = WarmSunsetOrange
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.CalendarMonth,
+                                        contentDescription = "Sync Calendar",
+                                        tint = DeepInk,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (uiState.isSyncingCalendar) "Syncing" else "Calendar",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    ),
+                                    color = DeepInk
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── 2. "Today's Progress" Card with Luminous Ring Gauge + 3 Stat Rows (Inspired by `image_893d531f.png`) ──
+            item(key = "todays_progress_ring_card") {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .clickable { onNavigateToInsights() },
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White,
+                    shadowElevation = 3.dp,
+                    border = BorderStroke(1.dp, Color(0xFFF3EFEA))
+                ) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable { onNavigateToInsights() }
+                            .drawWithCache {
+                                val softWarmWash = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color(0xFFFFE5D4).copy(alpha = 0.55f),
+                                        Color(0xFFFFF6F0).copy(alpha = 0.25f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.25f, size.height * 0.55f),
+                                    radius = size.maxDimension * 0.65f
+                                )
+                                onDrawBehind {
+                                    drawRect(brush = softWarmWash)
+                                }
+                            }
                     ) {
                         Column(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 22.dp, vertical = 20.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val activeHoursLabel = uiState.dayCapacityHoursText.replace("planned", "scheduled")
                                 Text(
-                                    text = "${uiState.completionPercentage}% • $activeHoursLabel",
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 14.sp
+                                    text = "Today's Progress",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp
                                     ),
-                                    color = extendedColors.textPrimary
+                                    color = DeepInk
                                 )
 
-                                Text(
-                                    text = "$completedTasksCount of $totalTasksCount done",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 11.sp
-                                    ),
-                                    color = TextMutedSlate
-                                )
+                                // Streak Badge
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = WarmSunsetOrange.copy(alpha = 0.12f)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LocalFireDepartment,
+                                            contentDescription = null,
+                                            tint = WarmSunsetOrange,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = "${uiState.momentum.streakDays}d Streak • ${uiState.dayCapacityHoursText}",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp
+                                            ),
+                                            color = WarmSunsetOrange
+                                        )
+                                    }
+                                }
                             }
 
-                            // Thin 6.dp Sleek Progress Line
-                            Box(
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                // Left: Glowing Circular Ring Gauge with Inner Filled Orb (`72%`)
+                                Box(
+                                    modifier = Modifier.size(124.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val strokeWidth = 10.dp.toPx()
+                                        val ringRadius = (size.minDimension - strokeWidth * 1.6f) / 2f
+                                        val center = Offset(size.width / 2f, size.height / 2f)
+
+                                        // Soft outer track ring
+                                        drawCircle(
+                                            color = Color(0xFFF3E8E2),
+                                            radius = ringRadius,
+                                            center = center,
+                                            style = Stroke(width = strokeWidth)
+                                        )
+
+                                        // Active progress arc
+                                        val sweepAngle = (animatedProgress * 360f).coerceAtLeast(12f)
+                                        drawArc(
+                                            brush = Brush.sweepGradient(
+                                                colors = listOf(
+                                                    WarmSunsetOrange,
+                                                    AmberGold,
+                                                    WarmSunsetOrange
+                                                ),
+                                                center = center
+                                            ),
+                                            startAngle = -90f,
+                                            sweepAngle = sweepAngle,
+                                            useCenter = false,
+                                            topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                                            size = Size(ringRadius * 2f, ringRadius * 2f),
+                                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                        )
+
+                                        // Small glowing indicator dot on the arc tip
+                                        val tipAngleRad = Math.toRadians((-90f + sweepAngle).toDouble())
+                                        val dotX = center.x + (ringRadius * cos(tipAngleRad)).toFloat()
+                                        val dotY = center.y + (ringRadius * sin(tipAngleRad)).toFloat()
+                                        drawCircle(
+                                            color = Color.White,
+                                            radius = 6.dp.toPx(),
+                                            center = Offset(dotX, dotY)
+                                        )
+                                        drawCircle(
+                                            color = AmberGold,
+                                            radius = 4.dp.toPx(),
+                                            center = Offset(dotX, dotY)
+                                        )
+
+                                        // Inner luminous filled circle
+                                        drawCircle(
+                                            brush = Brush.linearGradient(
+                                                colors = listOf(
+                                                    Color(0xFFFF8F52),
+                                                    WarmSunsetOrange
+                                                ),
+                                                start = Offset(0f, 0f),
+                                                end = Offset(size.width, size.height)
+                                            ),
+                                            radius = ringRadius - strokeWidth * 1.05f,
+                                            center = center
+                                        )
+                                    }
+
+                                    Text(
+                                        text = "${uiState.completionPercentage}%",
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 22.sp
+                                        ),
+                                        color = Color.White
+                                    )
+                                }
+
+                                // Right: 3 Clean Stat Breakdown Rows (`Total Task`, `Completed Task`, `Pending Task`)
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(start = 24.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    HomeProgressStatItem(
+                                        icon = Icons.Default.ListAlt,
+                                        count = totalTasksCount,
+                                        label = "Total Task",
+                                        tint = WarmSunsetOrange
+                                    )
+                                    HomeProgressStatItem(
+                                        icon = Icons.Default.CheckCircleOutline,
+                                        count = completedTasksCount,
+                                        label = "Completed Task",
+                                        tint = VividEmerald
+                                    )
+                                    HomeProgressStatItem(
+                                        icon = Icons.Default.PendingActions,
+                                        count = pendingTasksCount,
+                                        label = "Pending Task",
+                                        tint = AmberGold
+                                    )
+                                }
+                            }
+
+                            // ── Warm Sunset Orange +XP & Multi-Task/Timer Multiplier Bar ──
+                            val levelInfo = uiState.momentum.levelInfo
+                            val comboToday = uiState.momentum.comboCountToday
+                            val activeMultiplierLabel = when {
+                                comboToday >= 4 -> "x3.0 XP"
+                                comboToday == 3 -> "x2.0 XP"
+                                comboToday == 2 -> "x1.5 XP"
+                                else -> "x1.5 Next"
+                            }
+                            val comboHintText = when {
+                                comboToday == 0 -> "Complete 2–3 tasks or timers for +XP Multiplier"
+                                comboToday == 1 -> "1 done today • Complete 1 more for x1.5 XP!"
+                                comboToday == 2 -> "x1.5 Multiplier Active • 1 more for x2.0 XP!"
+                                comboToday == 3 -> "x2.0 Multiplier Active • 1 more for x3.0 XP!"
+                                else -> "x3.0 Supernova Multiplier Active ($comboToday done today)"
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFFFFF5EE),
+                                border = BorderStroke(1.dp, WarmSunsetOrange.copy(alpha = 0.32f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(CircleShape)
-                                    .background(extendedColors.pillBackground)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { showXpElixirPreviewModal = true }
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(animatedProgress.coerceAtLeast(if (uiState.completionPercentage > 0) 0.04f else 0f))
-                                        .height(6.dp)
-                                        .clip(CircleShape)
-                                        .background(WarmSunsetOrange)
-                                )
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(CircleShape)
+                                                    .background(WarmSunsetOrange.copy(alpha = 0.16f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Bolt,
+                                                    contentDescription = "XP Multiplier",
+                                                    tint = WarmSunsetOrange,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                                Text(
+                                                    text = "Level ${levelInfo.level} ${levelInfo.rankTitle} • ${uiState.momentum.totalXp} XP",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 12.5.sp
+                                                    ),
+                                                    color = DeepInk,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = comboHintText,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        fontSize = 10.5.sp
+                                                    ),
+                                                    color = WarmSunsetOrange,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+
+                                        Spacer(modifier = Modifier.width(8.dp))
+
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = WarmSunsetOrange
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Bolt,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                                Text(
+                                                    text = activeMultiplierLabel,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = FontWeight.Black,
+                                                        fontSize = 11.sp
+                                                    ),
+                                                    color = Color.White,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Warm Sunset Orange Level Progress Bar
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(Color(0xFFF3E2D6))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(levelInfo.levelProgress.coerceIn(0.06f, 1f))
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(50))
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        colors = listOf(WarmSunsetOrange, AmberGold)
+                                                    )
+                                                )
+                                        )
+                                    }
+                                }
                             }
 
-                            // Quiet Editorial Daily Focus / Reflection Row (Ref image_7a9607c3.png)
+                            // Subtle Top-3 Focus / Evening Wind-Down Bar + Shift Menu
                             val isEvening = remember { LocalTime.now().hour >= 18 }
                             val topThreeCount = uiState.momentum.topThreeTaskIds.size
                             val ritualText = when {
                                 isEvening && !uiState.momentum.isEveningReviewDoneToday ->
-                                    "Evening reflection • Log today's mood & wind down"
+                                    "Evening reflection • Log today's mood"
                                 topThreeCount > 0 ->
                                     "Top-$topThreeCount priorities locked in for today"
                                 else ->
                                     "Choose your Top-3 priorities for today"
                             }
 
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = extendedColors.pillBackground,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        if (isEvening && !uiState.momentum.isEveningReviewDoneToday) {
-                                            showEveningReviewSheet = true
-                                        } else {
-                                            showMorningTopThreeSheet = true
-                                        }
-                                    }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = Color(0xFFF7F5F2),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            if (isEvening && !uiState.momentum.isEveningReviewDoneToday) {
+                                                showEveningReviewSheet = true
+                                            } else {
+                                                showMorningTopThreeSheet = true
+                                            }
+                                        }
                                 ) {
                                     Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isEvening) Icons.Default.NightlightRound else Icons.Default.WbSunny,
+                                                contentDescription = null,
+                                                tint = WarmSunsetOrange,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = ritualText,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.5.sp
+                                                ),
+                                                color = DeepInk,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                         Icon(
-                                            imageVector = if (isEvening) Icons.Default.NightlightRound else Icons.Default.WbSunny,
+                                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                             contentDescription = null,
-                                            tint = WarmSunsetOrange,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = ritualText,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 12.sp
-                                            ),
-                                            color = extendedColors.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            tint = TextMutedSlate,
+                                            modifier = Modifier.size(13.dp)
                                         )
                                     }
-
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = null,
-                                        tint = TextMutedSlate,
-                                        modifier = Modifier.size(14.dp)
-                                    )
                                 }
-                            }
-                        }
-                    }
 
-                    // 3. Minimal Action Row: Clean Ghost Pills [↻ Sync Cal] and [+30m Shift]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable(enabled = !uiState.isSyncingCalendar) { requestCalendarPermission() },
-                            shape = RoundedCornerShape(50),
-                            color = extendedColors.surface,
-                            border = BorderStroke(0.8.dp, extendedColors.divider)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                if (uiState.isSyncingCalendar) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(12.dp),
-                                        strokeWidth = 2.dp,
-                                        color = WarmSunsetOrange
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Default.Sync,
-                                        contentDescription = "Sync Cal",
-                                        tint = WarmSunsetOrange,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
-                                Text(
-                                    text = if (uiState.isSyncingCalendar) "Syncing..." else "Sync Cal",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = extendedColors.textPrimary,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
-
-                        Box {
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable { showShiftMenu = true },
-                                shape = RoundedCornerShape(50),
-                                color = extendedColors.surface,
-                                border = BorderStroke(0.8.dp, extendedColors.divider)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Schedule,
-                                        contentDescription = "Shift",
-                                        tint = TextMutedSlate,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = "+30m Shift ▾",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = TextMutedSlate,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-
-                            DropdownMenu(
-                                expanded = showShiftMenu,
-                                onDismissRequest = { showShiftMenu = false },
-                                modifier = Modifier.background(extendedColors.surface)
-                            ) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "+30 Minutes",
-                                            fontWeight = FontWeight.Medium,
-                                            color = extendedColors.textPrimary,
-                                            fontSize = 13.sp
-                                        )
-                                    },
-                                    onClick = {
-                                        showShiftMenu = false
-                                        if (uiState.soundAndHapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
-                                        viewModel.shiftDay(30)
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "+1 Hour",
-                                            fontWeight = FontWeight.Medium,
-                                            color = extendedColors.textPrimary,
-                                            fontSize = 13.sp
-                                        )
-                                    },
-                                    onClick = {
-                                        showShiftMenu = false
-                                        if (uiState.soundAndHapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
-                                        viewModel.shiftDay(60)
-                                    }
-                                )
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .clickable { showEveningReviewSheet = true },
-                            shape = RoundedCornerShape(50),
-                            color = extendedColors.surface,
-                            border = BorderStroke(0.8.dp, extendedColors.divider)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.NightlightRound,
-                                    contentDescription = "Wind Down",
-                                    tint = TextMutedSlate,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Text(
-                                    text = "Wind Down",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextMutedSlate,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
-                    }
-
-                    // 4. Clean 6-Day Capsule Week Strip
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        weekDays.forEach { date ->
-                            val isToday = date == today
-                            val dayLabel = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(3)
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(50),
-                                color = extendedColors.surface,
-                                border = BorderStroke(
-                                    width = if (isToday) 1.2.dp else 0.8.dp,
-                                    color = if (isToday) WarmSunsetOrange else extendedColors.divider
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 9.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(
-                                        text = dayLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isToday) WarmSunsetOrange else TextMutedSlate,
-                                        fontSize = 11.sp
-                                    )
-                                    Box(
+                                Box {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = Color(0xFFF7F5F2),
                                         modifier = Modifier
-                                            .size(26.dp)
-                                            .clip(CircleShape)
-                                            .background(if (isToday) WarmSunsetOrange else extendedColors.pillBackground),
-                                        contentAlignment = Alignment.Center
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { showShiftMenu = true }
                                     ) {
-                                        Text(
-                                            text = date.dayOfMonth.toString(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isToday) Color.White else extendedColors.textPrimary,
-                                            fontSize = 11.sp
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Schedule,
+                                                contentDescription = "Shift Schedule",
+                                                tint = TextMutedSlate,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Text(
+                                                text = "+30m",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.sp
+                                                ),
+                                                color = DeepInk
+                                            )
+                                        }
+                                    }
+
+                                    DropdownMenu(
+                                        expanded = showShiftMenu,
+                                        onDismissRequest = { showShiftMenu = false },
+                                        modifier = Modifier.background(Color.White)
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("+30 Minutes", fontWeight = FontWeight.Medium, color = DeepInk) },
+                                            onClick = {
+                                                showShiftMenu = false
+                                                viewModel.shiftDay(30)
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("+1 Hour", fontWeight = FontWeight.Medium, color = DeepInk) },
+                                            onClick = {
+                                                showShiftMenu = false
+                                                viewModel.shiftDay(60)
+                                            }
                                         )
                                     }
                                 }
@@ -800,7 +1123,89 @@ fun HomeScreen(
                 }
             }
 
-            // ── Subtle "Morning Meds" & Supplements Horizontal Strip ─────────
+            // ── 3. Daily Quote of the Day Card (From the 365 Motivational Quotes PDF) ──
+            item(key = "daily_quote_home_card") {
+                DailyQuoteHomeCard(
+                    quote = currentQuote,
+                    onOpenFullQuote = { showDailyQuoteModal = true },
+                    onNextQuote = { currentQuoteIndex += 1 },
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
+
+            // ── 4. Vertical Capsule 7-Day Date Strip (Inspired by middle screen of `image_893d531f.png`) ──
+            item(key = "seven_day_capsule_strip") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    weekDays.forEach { date ->
+                        val isSelected = date == uiState.selectedDate
+                        val isToday = date == today
+                        val dayLabel = remember(date) {
+                            date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).take(3)
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(50))
+                                .clickable { viewModel.selectDate(date) },
+                            shape = RoundedCornerShape(50),
+                            color = Color.White,
+                            shadowElevation = if (isSelected) 3.dp else 1.dp,
+                            border = BorderStroke(
+                                width = if (isSelected || isToday) 1.dp else 0.6.dp,
+                                color = if (isSelected) WarmSunsetOrange else if (isToday) WarmSunsetOrange.copy(alpha = 0.5f) else Color(0xFFECEFF5)
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = dayLabel,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = if (isSelected) DeepInk else TextMutedSlate
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                isSelected -> DeepInk
+                                                isToday -> WarmSunsetOrange.copy(alpha = 0.14f)
+                                                else -> Color(0xFFF4F5F8)
+                                            }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = date.dayOfMonth.toString(),
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 11.5.sp
+                                        ),
+                                        color = when {
+                                            isSelected -> Color.White
+                                            isToday -> WarmSunsetOrange
+                                            else -> DeepInk
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── 5. Subtle Care & Supplements Horizontal Strip ────────────────
             item(key = "morning_meds_strip") {
                 MorningMedsStrip(
                     careStatuses = uiState.careStatuses,
@@ -816,54 +1221,6 @@ fun HomeScreen(
                         viewModel.deleteMedication(protocolId)
                     }
                 )
-            }
-
-            // ── Pinned All-Day / Multi-Hour Events Banner ────────────────────
-            if (uiState.pinnedAllDayBlocks.isNotEmpty()) {
-                item(key = "pinned_all_day_chips") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        uiState.pinnedAllDayBlocks.forEach { block ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { editingTimeBlock = block },
-                                shape = RoundedCornerShape(16.dp),
-                                color = extendedColors.surface,
-                                border = BorderStroke(0.8.dp, extendedColors.divider)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(text = "📌", fontSize = 13.sp)
-                                    Icon(
-                                        imageVector = Icons.Default.CalendarMonth,
-                                        contentDescription = null,
-                                        tint = RoyalBlueAccent,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = "All-Day: ${block.title}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = extendedColors.textPrimary,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
 
             // Morning Rollover Card
@@ -892,87 +1249,110 @@ fun HomeScreen(
                 }
             }
 
-            // ── "Today's Tasks" Section Header + Status Filter Pills (Reference Image 2) ──
-            item(key = "stream_header") {
+            // ── 6. "Today's Tasks" Section Header + Count Badge Filter Pills (Inspired by `image_893d531f.png`) ──
+            item(key = "todays_tasks_header_and_pills") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val sectionTitle = if (uiState.selectedDate == today) {
+                            "Today's Tasks"
+                        } else {
+                            "${uiState.selectedDate.format(DateTimeFormatter.ofPattern("EEE, MMM d"))} Tasks"
+                        }
                         Text(
-                            text = "Today's Tasks",
+                            text = sectionTitle,
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 19.sp
                             ),
-                            color = extendedColors.textPrimary
+                            color = DeepInk
                         )
+
                         Text(
-                            text = "${uiState.timelineEntries.size} items",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = TextMutedSlate,
-                            fontSize = 12.sp
+                            text = if (selectedStreamFilter == HomeStreamFilter.ALL) "+ Add Task" else "View All",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp
+                            ),
+                            color = WarmSunsetOrange,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    if (selectedStreamFilter == HomeStreamFilter.ALL) {
+                                        showAddTaskSheet = true
+                                    } else {
+                                        selectedStreamFilter = HomeStreamFilter.ALL
+                                    }
+                                }
+                                .padding(horizontal = 4.dp, vertical = 2.dp)
                         )
                     }
 
-                    // Filter Pills with Count Circles (Reference Image 2: [4 To Do] [2 Completed])
+                    // Horizontal Status Filter Pills with Circular Count Badges (`[4 To Do] [2 Scheduled] [3 Completed]`)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        val filterItems = listOf(
+                        val filterSpecs = listOf(
                             Triple(HomeStreamFilter.ALL, "All", uiState.timelineEntries.size),
                             Triple(HomeStreamFilter.TODO, "To Do", pendingTasksCount),
+                            Triple(HomeStreamFilter.IN_PROGRESS, "Scheduled", scheduledBlocksCount + pendingTasksCount),
                             Triple(HomeStreamFilter.DONE, "Completed", completedTasksCount)
                         )
-                        filterItems.forEach { (filter, label, count) ->
+                        filterSpecs.forEach { (filter, label, count) ->
                             val isSelected = selectedStreamFilter == filter
                             Surface(
+                                shape = CircleShape,
+                                color = if (isSelected) DeepInk else Color.White,
+                                shadowElevation = if (isSelected) 2.dp else 1.dp,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isSelected) DeepInk else Color(0xFFECEEF3)
+                                ),
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .clickable { selectedStreamFilter = filter },
-                                shape = CircleShape,
-                                color = if (isSelected) WarmSunsetOrange else extendedColors.surface,
-                                border = BorderStroke(
-                                    0.8.dp,
-                                    if (isSelected) WarmSunsetOrange else extendedColors.divider
-                                )
+                                    .clickable { selectedStreamFilter = filter }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+                                    modifier = Modifier.padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(22.dp)
+                                            .size(28.dp)
                                             .clip(CircleShape)
                                             .background(
-                                                if (isSelected) Color.White else extendedColors.pillBackground
+                                                if (isSelected) WarmSunsetOrange else Color(0xFFF2F4F7)
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "$count",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isSelected) WarmSunsetOrange else extendedColors.textPrimary,
-                                            fontSize = 10.sp
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.5.sp
+                                            ),
+                                            color = if (isSelected) Color.White else DeepInk
                                         )
                                     }
                                     Text(
                                         text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else extendedColors.textPrimary,
-                                        fontSize = 12.sp
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp
+                                        ),
+                                        color = if (isSelected) Color.White else DeepInk
                                     )
                                 }
                             }
@@ -981,7 +1361,7 @@ fun HomeScreen(
                 }
             }
 
-            // ── Calm Minimalist Empty State or Unified Chronological Stream ──
+            // ── 7. Clean White Task & Timeline Cards ─────────────────────────
             if (filteredTimelineEntries.isEmpty()) {
                 item(key = "stream_empty") {
                     Surface(
@@ -989,17 +1369,18 @@ fun HomeScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp),
                         shape = RoundedCornerShape(24.dp),
-                        color = extendedColors.surface,
-                        border = BorderStroke(0.8.dp, extendedColors.divider)
+                        color = Color.White,
+                        shadowElevation = 1.dp,
+                        border = BorderStroke(0.8.dp, Color(0xFFECEFF5))
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 28.dp, vertical = 44.dp),
+                                .padding(horizontal = 28.dp, vertical = 40.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Your lane is clear today. Tap + to add a task, time block, or sync your calendar.",
+                                text = "Your schedule is clear today. Tap + or the Voice AI mic to add a task.",
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontSize = 14.sp,
                                     lineHeight = 22.sp
@@ -1051,7 +1432,8 @@ fun HomeScreen(
                                         }
                                         viewModel.toggleTask(entry.task)
                                     },
-                                    onClick = { editingTask = entry.task }
+                                    onClick = { editingTask = entry.task },
+                                    onStartFocus = { onFocusTask(entry.task) }
                                 )
                             }
                         }
@@ -1136,6 +1518,10 @@ fun HomeScreen(
         if (showQuickAddMenu) {
             QuickAddMenuSheet(
                 onDismiss = { showQuickAddMenu = false },
+                onSelectVoiceTask = {
+                    showQuickAddMenu = false
+                    onOpenVoiceAssistant()
+                },
                 onSelectTask = { showAddTaskSheet = true },
                 onSelectTimeBlock = { showCreateTimeBlockSheet = true },
                 onSelectRoutine = { showCreateRoutineSheet = true },
@@ -1211,45 +1597,46 @@ fun HomeScreen(
 }
 
 @Composable
-private fun ProgressBreakdownRow(
+private fun HomeProgressStatItem(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     count: Int,
     label: String,
-    iconTint: Color
+    tint: Color
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .size(32.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.1f)),
+                .background(tint.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(14.dp)
+                tint = tint,
+                modifier = Modifier.size(16.dp)
             )
         }
         Column {
             Text(
                 text = "$count",
-                style = MaterialTheme.typography.labelLarge.copy(
+                style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 13.sp
+                    fontSize = 14.sp
                 ),
-                color = Color.White
+                color = DeepInk
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 10.sp,
-                    color = Color.White.copy(alpha = 0.65f)
-                )
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 11.sp
+                ),
+                color = TextMutedSlate
             )
         }
     }

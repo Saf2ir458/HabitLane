@@ -55,5 +55,5 @@ sealed interface TopLevelDestination {
 data class RoutineDetailDestination(
     val routineId: Long,
     val routineTitle: String,
-    val accentColorHex: String = "#4F46E5"
+    val accentColorHex: String = "#FF6B2B"
 )

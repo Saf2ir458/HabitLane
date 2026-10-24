@@ -48,6 +48,8 @@ import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.VividEmerald
 import com.habitlane.app.ui.theme.WarmSunsetOrange
 
+import androidx.compose.material.icons.filled.Mic
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickAddMenuSheet(
@@ -55,7 +57,9 @@ fun QuickAddMenuSheet(
     onSelectTask: () -> Unit,
     onSelectTimeBlock: () -> Unit,
     onSelectRoutine: () -> Unit,
-    onSelectMedication: (() -> Unit)? = null
+    onSelectHabit: (() -> Unit)? = null,
+    onSelectMedication: (() -> Unit)? = null,
+    onSelectVoiceTask: (() -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extendedColors = HabitLaneTheme.extendedColors
@@ -80,18 +84,18 @@ fun QuickAddMenuSheet(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 8.dp)
                 .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column {
                 Text(
                     text = "Quick Create",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = extendedColors.textPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "What would you like to add to your flow?",
+                    text = "Add a new item to your daily execution flow",
                     style = MaterialTheme.typography.bodyMedium,
                     color = extendedColors.textSecondary
                 )
@@ -99,12 +103,26 @@ fun QuickAddMenuSheet(
 
             Spacer(modifier = Modifier.height(2.dp))
 
+            // Option 0: Voice AI Task (Natural Language Voice-to-Task)
+            if (onSelectVoiceTask != null) {
+                QuickAddOptionCard(
+                    title = "Voice AI Task",
+                    subtitle = "Say e.g. \"Solve math homework tomorrow 1 hour high priority\"",
+                    icon = Icons.Default.Mic,
+                    accentColor = WarmSunsetOrange,
+                    onClick = {
+                        onDismiss()
+                        onSelectVoiceTask()
+                    }
+                )
+            }
+
             // Option 1: New Task
             QuickAddOptionCard(
                 title = "New Task",
                 subtitle = "Checklist item with duration & priority auto-scheduling",
                 icon = Icons.Default.Checklist,
-                accentColor = VividEmerald,
+                accentColor = WarmSunsetOrange,
                 onClick = {
                     onDismiss()
                     onSelectTask()
@@ -114,7 +132,7 @@ fun QuickAddMenuSheet(
             // Option 2: Time Block (TimeTune-style)
             QuickAddOptionCard(
                 title = "Time Block",
-                subtitle = "TimeTune-style personal block with dedicated start/end times",
+                subtitle = "Dedicated calendar block with start & end times",
                 icon = Icons.Default.Schedule,
                 accentColor = CleanCyan,
                 onClick = {
@@ -128,14 +146,28 @@ fun QuickAddMenuSheet(
                 title = "New Routine",
                 subtitle = "Multi-step repeatable sequence (Morning, Study, Gym)",
                 icon = Icons.Default.Repeat,
-                accentColor = ElectricIndigo,
+                accentColor = VividEmerald,
                 onClick = {
                     onDismiss()
                     onSelectRoutine()
                 }
             )
 
-            // Option 4: Medication or Supplement
+            // Option 4: New Daily Habit
+            if (onSelectHabit != null) {
+                QuickAddOptionCard(
+                    title = "Daily Habit",
+                    subtitle = "Recurring daily or weekly streak habit",
+                    icon = Icons.Default.Checklist,
+                    accentColor = ElectricIndigo,
+                    onClick = {
+                        onDismiss()
+                        onSelectHabit()
+                    }
+                )
+            }
+
+            // Option 5: Medication or Supplement
             if (onSelectMedication != null) {
                 QuickAddOptionCard(
                     title = "Medication or Supplement",
@@ -149,7 +181,7 @@ fun QuickAddMenuSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

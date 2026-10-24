@@ -93,7 +93,7 @@ import com.habitlane.app.ui.util.SoundManager
 fun RoutineDetailScreen(
     routineId: Long,
     routineTitle: String,
-    accentColorHex: String = "#4F46E5",
+    accentColorHex: String = "#FF6B2B",
     onBackClick: () -> Unit,
     viewModel: RoutineDetailViewModel = viewModel()
 ) {

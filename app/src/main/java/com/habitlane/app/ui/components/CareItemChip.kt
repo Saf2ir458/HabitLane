@@ -59,33 +59,42 @@ fun CareItemChip(
             .clickable { onToggle() },
         shape = CircleShape,
         color = backgroundColor,
-        border = BorderStroke(0.5.dp, if (isCompleted) VividEmerald.copy(alpha = 0.4f) else extendedColors.divider)
+        shadowElevation = if (isCompleted) 0.dp else 1.dp,
+        border = BorderStroke(1.dp, if (isCompleted) VividEmerald.copy(alpha = 0.45f) else extendedColors.divider)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 7.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = iconText,
-                fontSize = 13.sp
-            )
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(if (isCompleted) VividEmerald.copy(alpha = 0.2f) else extendedColors.pillBackground),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = iconText,
+                    fontSize = 12.sp
+                )
+            }
 
             Spacer(modifier = Modifier.width(8.dp))
 
             Text(
                 text = protocol.title,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (isCompleted) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = FontWeight.Bold,
                 color = if (isCompleted) VividEmerald else extendedColors.textPrimary,
-                fontSize = 12.sp
+                fontSize = 12.5.sp
             )
 
             if (isCompleted) {
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(7.dp))
                 Box(
                     modifier = Modifier
-                        .size(16.dp)
+                        .size(18.dp)
                         .clip(CircleShape)
                         .background(VividEmerald),
                     contentAlignment = Alignment.Center
@@ -98,13 +107,21 @@ fun CareItemChip(
                     )
                 }
             } else if (!protocol.timeOfDay.isNullOrBlank()) {
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = protocol.timeOfDay,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = extendedColors.textTertiary,
-                    fontSize = 10.sp
-                )
+                Spacer(modifier = Modifier.width(7.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF121418)
+                ) {
+                    Text(
+                        text = protocol.timeOfDay,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        ),
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                    )
+                }
             }
         }
     }

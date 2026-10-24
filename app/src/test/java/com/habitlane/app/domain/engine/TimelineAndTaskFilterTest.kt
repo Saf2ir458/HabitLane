@@ -60,10 +60,10 @@ class TimelineAndTaskFilterTest {
         val startOfDay = LocalDateTime.of(today, LocalTime.MIN).atZone(zoneId).toInstant().toEpochMilli()
         val endOfDay = LocalDateTime.of(today, LocalTime.MAX).atZone(zoneId).toInstant().toEpochMilli()
 
-        val taskToday = TaskItem(id = 1, title = "Today Task", scheduledTime = timeMillis(10, 0), isCompleted = false)
-        val taskTomorrow = TaskItem(id = 2, title = "Tomorrow Task", scheduledTime = endOfDay + 3600_000L, isCompleted = false)
-        val taskUnscheduled = TaskItem(id = 3, title = "Backlog Task", scheduledTime = null, isCompleted = false)
-        val taskCompleted = TaskItem(id = 4, title = "Done Task", scheduledTime = timeMillis(8, 0), isCompleted = true)
+        val taskToday = TaskItem(id = 1, title = "Today Task", durationMinutes = 30, scheduledTime = timeMillis(10, 0), isCompleted = false)
+        val taskTomorrow = TaskItem(id = 2, title = "Tomorrow Task", durationMinutes = 30, scheduledTime = endOfDay + 3600_000L, isCompleted = false)
+        val taskUnscheduled = TaskItem(id = 3, title = "Backlog Task", durationMinutes = 30, scheduledTime = null, isCompleted = false)
+        val taskCompleted = TaskItem(id = 4, title = "Done Task", durationMinutes = 30, scheduledTime = timeMillis(8, 0), isCompleted = true)
 
         val allTasks = listOf(taskToday, taskTomorrow, taskUnscheduled, taskCompleted)
 

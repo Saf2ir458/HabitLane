@@ -47,7 +47,7 @@ data class LivePlayerState(
 data class RoutineDetailUiState(
     val routineId: Long = 1L,
     val routineTitle: String = "Routine",
-    val accentColorHex: String = "#4F46E5",
+    val accentColorHex: String = "#FF6B2B",
     val steps: List<RoutineStep> = emptyList(),
     val completedStepsCount: Int = 0,
     val totalStepsCount: Int = 0,
@@ -65,7 +65,7 @@ class RoutineDetailViewModel(application: Application) : AndroidViewModel(applic
 
     private val routineIdFlow = MutableStateFlow(1L)
     private val routineTitleFlow = MutableStateFlow("Routine")
-    private val accentColorHexFlow = MutableStateFlow("#4F46E5")
+    private val accentColorHexFlow = MutableStateFlow("#FF6B2B")
     private val livePlayerFlow = MutableStateFlow(LivePlayerState())
 
     private var timerJob: Job? = null

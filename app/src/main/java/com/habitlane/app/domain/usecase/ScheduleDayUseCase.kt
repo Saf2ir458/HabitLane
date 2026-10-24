@@ -49,9 +49,11 @@ class ScheduleDayUseCase(
             bufferMinutes = bufferMinutes
         )
 
-        // 5. Update tasks in the repository that received an updated schedule
+        // 5. Only update tasks in the repository whose scheduledTime actually changed
+        val originalById = pendingTasks.associateBy { it.id }
         scheduledTasks.forEach { task ->
-            if (task.scheduledTime != null) {
+            val previousTime = originalById[task.id]?.scheduledTime
+            if (task.scheduledTime != null && task.scheduledTime != previousTime) {
                 taskRepository.updateTask(task)
             }
         }
@@ -72,6 +74,7 @@ class ScheduleDayUseCase(
         val (dayStart, dayEnd) = SmartTimeBlockEngine.getDefaultDayBounds(date, zoneId)
         val fixedBlocks = timeBlockRepository.getTimeBlocksInRangeFlow(dayStart, dayEnd).first()
         val allTasks = taskRepository.getAllTasksFlow().first()
+        val originalById = allTasks.associateBy { it.id }
 
         val shiftedTasks = engine.shiftRemainingDay(
             tasks = allTasks,
@@ -83,7 +86,9 @@ class ScheduleDayUseCase(
         )
 
         shiftedTasks.forEach { task ->
-            taskRepository.updateTask(task)
+            if (task.scheduledTime != originalById[task.id]?.scheduledTime) {
+                taskRepository.updateTask(task)
+            }
         }
 
         return shiftedTasks

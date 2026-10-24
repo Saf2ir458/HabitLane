@@ -1,5 +1,6 @@
 package com.habitlane.app.ui.screens.tasks
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -27,14 +28,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -58,7 +62,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -71,13 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitlane.app.data.local.entity.TaskItem
-import com.habitlane.app.ui.components.CompactMetadataPill
 import com.habitlane.app.ui.components.EditTaskSheet
 import com.habitlane.app.ui.components.GoogleQuickAddSheet
 import com.habitlane.app.ui.components.GoogleTasksCheckbox
 import com.habitlane.app.ui.components.SwipeToDeleteRow
 import com.habitlane.app.ui.theme.DeepInk
-import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.SoftButterPill
 import com.habitlane.app.ui.theme.SoftButterText
@@ -85,10 +86,9 @@ import com.habitlane.app.ui.theme.SoftLavenderAccent
 import com.habitlane.app.ui.theme.SoftLavenderPill
 import com.habitlane.app.ui.theme.SoftMintPill
 import com.habitlane.app.ui.theme.SoftMintText
-import com.habitlane.app.ui.theme.SoftPeachAccent
-import com.habitlane.app.ui.theme.SoftPeachLight
 import com.habitlane.app.ui.theme.TextMutedSlate
 import com.habitlane.app.ui.theme.VividEmerald
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 import com.habitlane.app.ui.util.SoundManager
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -100,7 +100,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun TasksScreen(
     modifier: Modifier = Modifier,
-    viewModel: TasksViewModel = viewModel()
+    viewModel: TasksViewModel = viewModel(),
+    onFocusTask: (TaskItem) -> Unit = {},
+    onOpenVoiceAssistant: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val extendedColors = HabitLaneTheme.extendedColors
@@ -111,6 +113,7 @@ fun TasksScreen(
     val soundManager = remember { SoundManager.getInstance(context) }
 
     var showBottomSheet by remember { mutableStateOf(false) }
+    var showSearchBar by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskItem?>(null) }
 
     LaunchedEffect(uiState.scheduleSuccessMessage) {
@@ -141,58 +144,122 @@ fun TasksScreen(
                         viewModel.restoreTask(toDelete)
                     }
                 }
+            },
+            onStartFocus = { updatedTask ->
+                onFocusTask(updatedTask)
             }
         )
     }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = extendedColors.canvas,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showBottomSheet = true },
-                containerColor = DeepInk,
-                contentColor = Color.White,
-                shape = CircleShape,
-                modifier = Modifier
-                    .padding(bottom = 88.dp)
-                    .shadow(elevation = 10.dp, shape = CircleShape)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add Task")
-            }
-        }
+        containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 120.dp),
+            contentPadding = PaddingValues(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header (Reference Photo 4 style)
-            item {
-                Column {
-                    Text(
-                        text = "Tasks",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 28.sp,
-                            letterSpacing = (-0.6).sp
-                        ),
-                        color = extendedColors.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Manage your daily execution flow with priority filters",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMutedSlate
-                    )
+            // 1. Header with Circular Search & Quick-Add Buttons (Exact match to center panel of image.png)
+            item(key = "tasks_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Tasks",
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 30.sp,
+                                letterSpacing = (-0.8).sp
+                            ),
+                            color = extendedColors.textPrimary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Focus-ready execution queue",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMutedSlate
+                        )
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (showSearchBar || uiState.searchQuery.isNotBlank()) SoftButterPill else extendedColors.surface,
+                            border = BorderStroke(0.8.dp, extendedColors.divider),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    if (showSearchBar && uiState.searchQuery.isNotBlank()) {
+                                        viewModel.setSearchQuery("")
+                                    }
+                                    showSearchBar = !showSearchBar
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search Tasks",
+                                    tint = if (showSearchBar || uiState.searchQuery.isNotBlank()) WarmSunsetOrange else extendedColors.textPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        // Voice AI Task Mic Button
+                        Surface(
+                            shape = CircleShape,
+                            color = WarmSunsetOrange.copy(alpha = 0.14f),
+                            border = BorderStroke(0.8.dp, WarmSunsetOrange.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { onOpenVoiceAssistant() }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = "Voice Add Task",
+                                    tint = WarmSunsetOrange,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+
+                        Surface(
+                            shape = CircleShape,
+                            color = extendedColors.surface,
+                            border = BorderStroke(0.8.dp, extendedColors.divider),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { showBottomSheet = true }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "Add Task",
+                                    tint = WarmSunsetOrange,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // Reference Photo 4 Capsule Segmented Filter Bar
-            item {
+            // 2. Full-Width White Pill Segmented Switcher with Solid Sunset Orange Active Pill (image.png)
+            item(key = "tasks_segmented_bar") {
                 Surface(
                     shape = CircleShape,
                     color = extendedColors.surface,
@@ -217,7 +284,7 @@ fun TasksScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(CircleShape)
-                                    .background(if (isSelected) SoftPeachAccent else Color.Transparent)
+                                    .background(if (isSelected) WarmSunsetOrange else Color.Transparent)
                                     .clickable { viewModel.setFilter(filter) }
                                     .padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
@@ -226,7 +293,7 @@ fun TasksScreen(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (isSelected) Color.White else TextMutedSlate,
+                                    color = if (isSelected) Color.White else extendedColors.textPrimary,
                                     fontSize = 12.sp,
                                     maxLines = 1
                                 )
@@ -236,45 +303,60 @@ fun TasksScreen(
                 }
             }
 
-            // Search Field
-            item {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = { viewModel.setSearchQuery(it) },
-                    placeholder = { Text("Search tasks...", color = TextMutedSlate) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
-                            tint = TextMutedSlate
+            // Expandable Search Field
+            if (showSearchBar || uiState.searchQuery.isNotBlank()) {
+                item(key = "tasks_search_bar") {
+                    AnimatedVisibility(visible = true) {
+                        OutlinedTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = { viewModel.setSearchQuery(it) },
+                            placeholder = { Text("Search tasks...", color = TextMutedSlate) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Search",
+                                    tint = TextMutedSlate
+                                )
+                            },
+                            trailingIcon = {
+                                if (uiState.searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Clear Search",
+                                            tint = TextMutedSlate
+                                        )
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(18.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = extendedColors.surface,
+                                unfocusedContainerColor = extendedColors.surface,
+                                focusedBorderColor = WarmSunsetOrange,
+                                unfocusedBorderColor = extendedColors.divider,
+                                focusedTextColor = extendedColors.textPrimary,
+                                unfocusedTextColor = extendedColors.textPrimary
+                            )
                         )
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = extendedColors.surface,
-                        unfocusedContainerColor = extendedColors.surface,
-                        focusedBorderColor = ElectricIndigo,
-                        unfocusedBorderColor = extendedColors.divider,
-                        focusedTextColor = extendedColors.textPrimary,
-                        unfocusedTextColor = extendedColors.textPrimary
-                    )
-                )
+                    }
+                }
             }
 
             // Smart Auto-Schedule Card
-            item {
+            item(key = "smart_auto_schedule") {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = extendedColors.surface,
                     border = BorderStroke(0.8.dp, extendedColors.divider)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -287,13 +369,13 @@ fun TasksScreen(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(CircleShape)
-                                    .background(SoftMintPill),
+                                    .background(SoftButterPill),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AutoAwesome,
                                     contentDescription = null,
-                                    tint = SoftMintText,
+                                    tint = WarmSunsetOrange,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -336,21 +418,22 @@ fun TasksScreen(
             }
 
             if (uiState.tasks.isEmpty()) {
-                item {
+                item(key = "tasks_empty") {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
                         color = extendedColors.surface,
                         border = BorderStroke(0.8.dp, extendedColors.divider)
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 48.dp, horizontal = 24.dp),
-                            contentAlignment = Alignment.Center
+                                .padding(vertical = 44.dp, horizontal = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Your lane is clear today. Tap + to add a task.",
+                                text = "Your lane is clear today. Tap + in the bottom dock to add a task.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextMutedSlate,
                                 textAlign = TextAlign.Center
@@ -386,6 +469,7 @@ fun TasksScreen(
                                 soundManager.playCheckClick()
                                 viewModel.toggleTask(task)
                             },
+                            onFocusClick = { onFocusTask(task) },
                             onClick = { editingTask = task }
                         )
                     }
@@ -413,6 +497,7 @@ fun TasksScreen(
 fun RoutineFlowTaskCard(
     task: TaskItem,
     onToggle: () -> Unit,
+    onFocusClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -430,7 +515,7 @@ fun RoutineFlowTaskCard(
                 today.minusDays(1) -> "Yesterday"
                 else -> scheduledDate.format(dateFormatter)
             }
-            "$datePrefix • ${zdt.format(timeFormatter)}"
+            "$datePrefix, ${zdt.format(timeFormatter)}"
         } ?: task.notes?.takeIf { it.isNotBlank() } ?: "Unscheduled"
     }
 
@@ -442,7 +527,7 @@ fun RoutineFlowTaskCard(
 
     val (iconBg, iconTint) = when {
         task.isCompleted -> SoftMintPill to SoftMintText
-        task.priority == 1 -> SoftPeachLight to SoftPeachAccent
+        task.priority >= 3 -> SoftButterPill to WarmSunsetOrange
         else -> SoftLavenderPill to SoftLavenderAccent
     }
 
@@ -450,21 +535,21 @@ fun RoutineFlowTaskCard(
         modifier = modifier
             .fillMaxWidth()
             .alpha(rowAlpha)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = VividEmerald)
+                indication = ripple(color = WarmSunsetOrange)
             ) {
                 if (onClick != null) onClick() else onToggle()
             },
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = extendedColors.surface,
         border = BorderStroke(0.8.dp, extendedColors.divider)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -472,16 +557,16 @@ fun RoutineFlowTaskCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.weight(1f)
             ) {
-                // Soft Pastel Circular Icon Container (Reference Photo 4 style)
+                // Soft Pastel Circular Icon Container (Exact match to center panel of image.png)
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
                         .background(iconBg),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (task.priority == 1) Icons.Default.Bolt else Icons.Default.TaskAlt,
+                        imageVector = if (task.priority >= 3) Icons.Default.Bolt else Icons.Default.TaskAlt,
                         contentDescription = null,
                         tint = iconTint,
                         modifier = Modifier.size(20.dp)
@@ -504,7 +589,7 @@ fun RoutineFlowTaskCard(
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = "$scheduledString • ${task.durationMinutes} min",
+                        text = "⏱ ${task.durationMinutes} mins • $scheduledString",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontSize = 12.sp,
                             color = TextMutedSlate
@@ -515,21 +600,49 @@ fun RoutineFlowTaskCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            CompactMetadataPill(
-                text = "${task.durationMinutes}m",
-                containerColor = if (task.priority == 1) SoftButterPill else extendedColors.pillBackground,
-                contentColor = if (task.priority == 1) SoftButterText else TextMutedSlate
-            )
-
             Spacer(modifier = Modifier.width(10.dp))
 
-            GoogleTasksCheckbox(
-                checked = task.isCompleted,
-                onCheckedChange = onToggle,
-                checkedColor = VividEmerald
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!task.isCompleted && onFocusClick != null) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = DeepInk,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { onFocusClick() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = "Start ${task.durationMinutes}m Timer",
+                                tint = WarmSunsetOrange,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "${task.durationMinutes}m",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 11.5.sp
+                                ),
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                GoogleTasksCheckbox(
+                    checked = task.isCompleted,
+                    onCheckedChange = onToggle,
+                    checkedColor = VividEmerald
+                )
+            }
         }
     }
 }

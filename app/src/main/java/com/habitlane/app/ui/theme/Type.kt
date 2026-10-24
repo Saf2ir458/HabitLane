@@ -28,27 +28,27 @@ val InterFontFamily = FontFamily(
 
 val SectionHeaderStyle = TextStyle(
     fontFamily = InterFontFamily,
-    fontWeight = FontWeight.SemiBold,
+    fontWeight = FontWeight.Bold,
     fontSize = 11.sp,
     lineHeight = 16.sp,
-    letterSpacing = 0.8.sp,
+    letterSpacing = 0.85.sp,
     color = TextMutedSlate
 )
 
 val ItemTitleStyle = TextStyle(
     fontFamily = InterFontFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 15.sp,
+    fontWeight = FontWeight.Bold,
+    fontSize = 15.5.sp,
     lineHeight = 20.sp,
-    letterSpacing = (-0.15).sp
+    letterSpacing = (-0.25).sp
 )
 
 val ItemMetadataStyle = TextStyle(
     fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Normal,
+    fontWeight = FontWeight.Medium,
     fontSize = 12.sp,
     lineHeight = 16.sp,
-    letterSpacing = 0.sp,
+    letterSpacing = (-0.05).sp,
     color = TextMutedSlate
 )
 
@@ -58,64 +58,64 @@ val Typography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 48.sp,
         lineHeight = 54.sp,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-1.0).sp
     ),
     displayMedium = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 40.sp,
         lineHeight = 46.sp,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-0.8).sp
     ),
     displaySmall = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-0.7).sp
     ),
     headlineLarge = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-0.65).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.5).sp
+        letterSpacing = (-0.6).sp
     ),
     headlineSmall = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
         letterSpacing = (-0.5).sp
     ),
     titleLarge = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.5).sp
     ),
-    // 15sp SemiBold Item Titles
+    // 15.5sp Bold Item Titles
     titleMedium = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 15.5.sp,
         lineHeight = 20.sp,
-        letterSpacing = (-0.15).sp
+        letterSpacing = (-0.2).sp
     ),
     titleSmall = TextStyle(
         fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = (-0.1).sp
+        letterSpacing = (-0.15).sp
     ),
     bodyLarge = TextStyle(
         fontFamily = InterFontFamily,

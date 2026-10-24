@@ -37,7 +37,7 @@ object DatabaseSeeder {
                         id = ROUTINE_MORNING_ID,
                         title = "Morning Routine",
                         iconName = "morning",
-                        colorHex = "#4F46E5",
+                        colorHex = "#FF6B2B",
                         category = "Morning",
                         targetDays = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
                     ),
@@ -45,7 +45,7 @@ object DatabaseSeeder {
                         id = ROUTINE_NIGHT_ID,
                         title = "Night Routine",
                         iconName = "night",
-                        colorHex = "#4F46E5",
+                        colorHex = "#FF6B2B",
                         category = "Night",
                         targetDays = "Mon,Tue,Wed,Thu,Fri,Sat,Sun"
                     )

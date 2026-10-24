@@ -88,13 +88,13 @@ fun InsightsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = extendedColors.canvas
+        containerColor = Color.Transparent
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 130.dp),
+            contentPadding = PaddingValues(top = 18.dp, bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // ── Header (Reference Image 1 bottom-right "Status" screen) ──────

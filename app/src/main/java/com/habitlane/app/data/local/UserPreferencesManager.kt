@@ -27,6 +27,31 @@ data class PlayerLevelInfo(
 )
 
 @Immutable
+data class XpGainRewardEvent(
+    val id: Long = System.currentTimeMillis(),
+    val xpEarned: Int,
+    val baseXp: Int,
+    val multiplier: Float,
+    val flaskTier: Int, // 1 = x1.5 (2 tasks/timers), 2 = x2.0 (3 tasks/timers), 3 = x3.0 (4+ tasks/timers)
+    val comboCountToday: Int = 1,
+    val sourceTitle: String,
+    val previousLevel: Int,
+    val newLevelInfo: PlayerLevelInfo,
+    val boostExpiresAtMillis: Long
+) {
+    val didLevelUp: Boolean
+        get() = newLevelInfo.level > previousLevel
+
+    val multiplierLabel: String
+        get() = when {
+            multiplier >= 3.0f -> "x3.0"
+            multiplier >= 2.0f -> "x2.0"
+            multiplier >= 1.5f -> "x1.5"
+            else -> "x1.0"
+        }
+}
+
+@Immutable
 data class MomentumState(
     val totalXp: Int = 0,
     val levelInfo: PlayerLevelInfo = calculateLevelInfo(0, 1),
@@ -44,8 +69,33 @@ data class MomentumState(
     val todayMood: String? = null,
     val liveRoutinesCompletedCount: Int = 0,
     val dailyXpHistory: Map<String, Int> = emptyMap(),
-    val shieldUsedDates: Set<String> = emptySet()
-)
+    val shieldUsedDates: Set<String> = emptySet(),
+    val activeFlaskTier: Int = 0, // 0 = 1.0x, 1 = x1.5, 2 = x2.0, 3 = x3.0
+    val comboCountToday: Int = 0,
+    val comboExpiresAtMillis: Long = 0L,
+    val focusArchetype: String = "Deep Work Architect",
+    val dailyTaskGoal: Int = 4,
+    val wakeUpTime: String = "07:30 AM"
+) {
+    val isBoostActive: Boolean
+        get() = activeFlaskTier > 0 && comboExpiresAtMillis > System.currentTimeMillis()
+
+    val activeMultiplier: Float
+        get() = when {
+            activeFlaskTier >= 3 -> 3.0f
+            activeFlaskTier == 2 -> 2.0f
+            activeFlaskTier == 1 -> 1.5f
+            else -> levelInfo.multiplier
+        }
+
+    val activeMultiplierBadgeText: String
+        get() = when (activeFlaskTier) {
+            3 -> "x3.0 XP"
+            2 -> "x2.0 XP"
+            1 -> "x1.5 XP"
+            else -> "x1.0 XP"
+        }
+}
 
 fun calculateLevelInfo(totalXp: Int, streakDays: Int): PlayerLevelInfo {
     val thresholds = listOf(0, 100, 250, 500, 850, 1300, 1900, 2600, 3500, 4600, 6000)
@@ -94,13 +144,29 @@ class UserPreferencesManager private constructor(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val _userName = MutableStateFlow(prefs.getString(KEY_USER_NAME, "") ?: "")
+    private val _userName = MutableStateFlow(
+        (prefs.getString(KEY_USER_NAME, "") ?: "").let { raw ->
+            if (raw.equals("Andhika", ignoreCase = true) || raw.equals("Friend", ignoreCase = true)) "" else raw
+        }
+    )
     val userName: StateFlow<String> = _userName.asStateFlow()
+
+    private val _userEmail = MutableStateFlow(
+        (prefs.getString(KEY_USER_EMAIL, "") ?: "").let { raw ->
+            if (raw.contains("andhikagonzales", ignoreCase = true)) "" else raw
+        }
+    )
+    val userEmail: StateFlow<String> = _userEmail.asStateFlow()
 
     private val _hasCompletedOnboarding = MutableStateFlow(
         prefs.getBoolean(KEY_ONBOARDING_COMPLETED, false)
     )
     val hasCompletedOnboarding: StateFlow<Boolean> = _hasCompletedOnboarding.asStateFlow()
+
+    private val _hasCompletedPersonalizationSetup = MutableStateFlow(
+        prefs.getBoolean(KEY_PERSONALIZATION_SETUP_COMPLETED, false)
+    )
+    val hasCompletedPersonalizationSetup: StateFlow<Boolean> = _hasCompletedPersonalizationSetup.asStateFlow()
 
     private val _themeMode = MutableStateFlow(AppThemeMode.LIGHT)
     val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
@@ -128,6 +194,9 @@ class UserPreferencesManager private constructor(context: Context) {
     private val _momentumState = MutableStateFlow(loadMomentumState())
     val momentumState: StateFlow<MomentumState> = _momentumState.asStateFlow()
 
+    private val _latestXpGainEvent = MutableStateFlow<XpGainRewardEvent?>(null)
+    val latestXpGainEvent: StateFlow<XpGainRewardEvent?> = _latestXpGainEvent.asStateFlow()
+
     init {
         evaluateDailyStreakAndShields()
     }
@@ -142,6 +211,26 @@ class UserPreferencesManager private constructor(context: Context) {
         val shieldGapDays = prefs.getInt(KEY_LAST_SHIELD_GAP_DAYS, 0)
         val phoenixCount = prefs.getInt(KEY_PHOENIX_COUNT, 0)
         val liveRoutinesCount = prefs.getInt(KEY_LIVE_ROUTINES_COMPLETED, 0)
+
+        val now = System.currentTimeMillis()
+        val savedExpires = prefs.getLong(KEY_COMBO_EXPIRES_AT, 0L)
+        val comboDate = prefs.getString(KEY_COMBO_COUNT_DATE, "") ?: ""
+        val comboCountToday = if (comboDate == todayStr) {
+            prefs.getInt(KEY_COMBO_COUNT_TODAY, 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+        val savedTier = when {
+            comboCountToday >= 4 -> 3
+            comboCountToday == 3 -> 2
+            comboCountToday == 2 -> 1
+            savedExpires > now -> prefs.getInt(KEY_COMBO_FLASK_TIER, 0).coerceIn(0, 3)
+            else -> 0
+        }
+
+        val archetype = prefs.getString(KEY_FOCUS_ARCHETYPE, "Daily Momentum") ?: "Daily Momentum"
+        val dailyGoal = prefs.getInt(KEY_DAILY_TASK_GOAL, 4).coerceIn(1, 20)
+        val wakeUp = prefs.getString(KEY_WAKE_UP_TIME, "07:30 AM") ?: "07:30 AM"
 
         val top3Date = prefs.getString(KEY_TOP_THREE_DATE, "") ?: ""
         val top3Ids = if (top3Date == todayStr) {
@@ -195,7 +284,13 @@ class UserPreferencesManager private constructor(context: Context) {
             todayMood = todayMood,
             liveRoutinesCompletedCount = liveRoutinesCount,
             dailyXpHistory = historyMap,
-            shieldUsedDates = shieldDates
+            shieldUsedDates = shieldDates,
+            activeFlaskTier = savedTier,
+            comboCountToday = comboCountToday,
+            comboExpiresAtMillis = if (savedTier > 0) maxOf(savedExpires, now + 10L * 60_000L) else 0L,
+            focusArchetype = archetype,
+            dailyTaskGoal = dailyGoal,
+            wakeUpTime = wakeUp
         )
     }
 
@@ -239,7 +334,6 @@ class UserPreferencesManager private constructor(context: Context) {
         if (daysBetween == 1) {
             currentStreak += 1
         } else if (daysBetween in 2..4) {
-            // Missed 1 to 3 days -> 3-Day Grace Shield Window!
             val missedDays = daysBetween - 1
             if (shields > 0) {
                 shields = (shields - 1).coerceAtLeast(0)
@@ -274,15 +368,50 @@ class UserPreferencesManager private constructor(context: Context) {
     }
 
     /**
-     * Awards XP with current streak momentum multiplier and progresses toward the next Streak Shield (every 150 XP).
-     * Returns the actual XP awarded (after multiplier).
+     * Awards +XP with our Multi-Task & Multi-Timer Combo Multiplier:
+     * - 1st task/timer completed: 1.0x Base XP (builds momentum)
+     * - 2nd task/timer completed: x1.5 XP Multiplier
+     * - 3rd task/timer completed: x2.0 XP Multiplier
+     * - 4th+ task/timer completed: x3.0 XP Supernova Multiplier
      */
-    fun awardXp(basePoints: Int): Int {
+    fun awardXp(
+        basePoints: Int,
+        sourceTitle: String = "Task Completed",
+        triggerCelebration: Boolean = true
+    ): Int {
         if (basePoints <= 0) return 0
         evaluateDailyStreakAndShields()
 
+        val now = System.currentTimeMillis()
+        val todayStr = LocalDate.now().toString()
         val current = _momentumState.value
-        val multipliedPoints = kotlin.math.round(basePoints * current.levelInfo.multiplier).toInt().coerceAtLeast(basePoints)
+        val prevLevel = current.levelInfo.level
+
+        val prevComboDate = prefs.getString(KEY_COMBO_COUNT_DATE, "") ?: ""
+        val prevComboCount = if (prevComboDate == todayStr) {
+            prefs.getInt(KEY_COMBO_COUNT_TODAY, 0).coerceAtLeast(0)
+        } else {
+            0
+        }
+        val newComboCount = prevComboCount + 1
+
+        // Combo Multiplier scales as you complete 2, 3, or 4+ tasks/timers!
+        val newFlaskTier = when {
+            newComboCount >= 4 -> 3
+            newComboCount == 3 -> 2
+            newComboCount == 2 -> 1
+            else -> 1 // Show x1.5 active boost unlocked for the next task!
+        }
+        val comboMultiplier = when {
+            newComboCount >= 4 -> 3.0f
+            newComboCount == 3 -> 2.0f
+            newComboCount == 2 -> 1.5f
+            else -> 1.0f
+        }
+        val effectiveMultiplier = maxOf(comboMultiplier, current.levelInfo.multiplier)
+        val newExpiresAt = now + (30L * 60L * 1000L) // 30-minute active combo window
+
+        val multipliedPoints = kotlin.math.round(basePoints * effectiveMultiplier).toInt().coerceAtLeast(basePoints)
         val newTotalXp = current.totalXp + multipliedPoints
 
         var shieldProgress = current.xpTowardNextShield + multipliedPoints
@@ -294,11 +423,9 @@ class UserPreferencesManager private constructor(context: Context) {
             }
         }
 
-        val todayStr = LocalDate.now().toString()
         val updatedHistory = current.dailyXpHistory.toMutableMap()
         updatedHistory[todayStr] = (updatedHistory[todayStr] ?: 0) + multipliedPoints
 
-        // Keep last 100 days of history
         val serializedHistory = updatedHistory.entries
             .sortedByDescending { it.key }
             .take(100)
@@ -310,10 +437,62 @@ class UserPreferencesManager private constructor(context: Context) {
             .putInt(KEY_XP_SHIELD_PROGRESS, shieldProgress)
             .putString(KEY_DAILY_XP_HISTORY, serializedHistory)
             .putString(KEY_LAST_ACTIVE_DATE, todayStr)
+            .putString(KEY_COMBO_COUNT_DATE, todayStr)
+            .putInt(KEY_COMBO_COUNT_TODAY, newComboCount)
+            .putInt(KEY_COMBO_FLASK_TIER, newFlaskTier)
+            .putLong(KEY_COMBO_EXPIRES_AT, newExpiresAt)
+            .apply()
+
+        val updatedState = loadMomentumState()
+        _momentumState.value = updatedState
+
+        if (triggerCelebration) {
+            _latestXpGainEvent.value = XpGainRewardEvent(
+                xpEarned = multipliedPoints,
+                baseXp = basePoints,
+                multiplier = effectiveMultiplier,
+                flaskTier = newFlaskTier,
+                comboCountToday = newComboCount,
+                sourceTitle = sourceTitle,
+                previousLevel = prevLevel,
+                newLevelInfo = updatedState.levelInfo,
+                boostExpiresAtMillis = newExpiresAt
+            )
+        }
+
+        return multipliedPoints
+    }
+
+    fun dismissLatestXpGainEvent() {
+        _latestXpGainEvent.value = null
+    }
+
+    fun saveSetupWizardPreferences(
+        name: String,
+        focusArchetype: String,
+        focusDurationMins: Int,
+        dailyTaskGoal: Int,
+        wakeUpTime: String
+    ) {
+        val trimmedName = name.trim().ifBlank { _userName.value.ifBlank { "Alex" } }
+        val safeFocusMins = focusDurationMins.coerceIn(10, 180)
+        val safeGoal = dailyTaskGoal.coerceIn(1, 20)
+        _userName.value = trimmedName
+        _focusDurationMinutes.value = safeFocusMins
+        _hasCompletedOnboarding.value = true
+        _hasCompletedPersonalizationSetup.value = true
+
+        prefs.edit()
+            .putString(KEY_USER_NAME, trimmedName)
+            .putString(KEY_FOCUS_ARCHETYPE, focusArchetype)
+            .putInt(KEY_FOCUS_DURATION_MINS, safeFocusMins)
+            .putInt(KEY_DAILY_TASK_GOAL, safeGoal)
+            .putString(KEY_WAKE_UP_TIME, wakeUpTime)
+            .putBoolean(KEY_ONBOARDING_COMPLETED, true)
+            .putBoolean(KEY_PERSONALIZATION_SETUP_COMPLETED, true)
             .apply()
 
         _momentumState.value = loadMomentumState()
-        return multipliedPoints
     }
 
     fun lockInMorningTopThree(taskIds: Set<Long>): Int {
@@ -325,7 +504,7 @@ class UserPreferencesManager private constructor(context: Context) {
             .putString(KEY_MORNING_PLAN_DONE_DATE, todayStr)
             .apply()
 
-        val earnedXp = if (!wasAlreadyDone) awardXp(25) else 0
+        val earnedXp = if (!wasAlreadyDone) awardXp(25, "Top-3 Priorities Locked In", triggerCelebration = false) else 0
         _momentumState.value = loadMomentumState()
         return earnedXp
     }
@@ -337,7 +516,7 @@ class UserPreferencesManager private constructor(context: Context) {
 
         if (completedTaskIds.containsAll(current.topThreeTaskIds)) {
             prefs.edit().putString(KEY_TOP_THREE_BONUS_DATE, todayStr).apply()
-            val bonus = awardXp(50)
+            val bonus = awardXp(50, "All Top-3 Tasks Crushed!", triggerCelebration = true)
             _momentumState.value = loadMomentumState()
             return bonus
         }
@@ -353,7 +532,7 @@ class UserPreferencesManager private constructor(context: Context) {
             .putString(KEY_TODAY_MOOD, mood)
             .apply()
 
-        val earnedXp = if (!wasAlreadyDone) awardXp(40) else 0
+        val earnedXp = if (!wasAlreadyDone) awardXp(40, "Evening Wind-Down Complete") else 0
         _momentumState.value = loadMomentumState()
         return earnedXp
     }
@@ -361,7 +540,7 @@ class UserPreferencesManager private constructor(context: Context) {
     fun recordLiveRoutineCompletion(): Int {
         val newCount = prefs.getInt(KEY_LIVE_ROUTINES_COMPLETED, 0) + 1
         prefs.edit().putInt(KEY_LIVE_ROUTINES_COMPLETED, newCount).apply()
-        val earnedXp = awardXp(40)
+        val earnedXp = awardXp(40, "Routine Completed")
         _momentumState.value = loadMomentumState()
         return earnedXp
     }
@@ -382,6 +561,9 @@ class UserPreferencesManager private constructor(context: Context) {
             .putInt(KEY_LAST_SHIELD_GAP_DAYS, 0)
             .putInt(KEY_PHOENIX_COUNT, 0)
             .putInt(KEY_LIVE_ROUTINES_COMPLETED, 0)
+            .putInt(KEY_COMBO_FLASK_TIER, 0)
+            .putInt(KEY_COMBO_COUNT_TODAY, 0)
+            .putLong(KEY_COMBO_EXPIRES_AT, 0L)
             .putString(KEY_LAST_ACTIVE_DATE, todayStr)
             .remove(KEY_TOP_THREE_DATE)
             .remove(KEY_TOP_THREE_IDS)
@@ -393,6 +575,7 @@ class UserPreferencesManager private constructor(context: Context) {
             .remove(KEY_DAILY_XP_HISTORY)
             .remove(KEY_SHIELD_USED_DATES)
             .apply()
+        _latestXpGainEvent.value = null
         _momentumState.value = loadMomentumState()
     }
 
@@ -402,13 +585,40 @@ class UserPreferencesManager private constructor(context: Context) {
         prefs.edit().putString(KEY_USER_NAME, trimmed).apply()
     }
 
-    fun completeOnboarding(name: String) {
-        val trimmed = name.trim()
+    fun setUserEmail(email: String) {
+        val trimmed = email.trim()
+        _userEmail.value = trimmed
+        prefs.edit().putString(KEY_USER_EMAIL, trimmed).apply()
+    }
+
+    fun completeOnboarding(name: String, email: String = _userEmail.value) {
+        val trimmed = name.trim().ifBlank { "Alex" }
+        val trimmedEmail = email.trim()
         _userName.value = trimmed
+        _userEmail.value = trimmedEmail
         _hasCompletedOnboarding.value = true
+        _hasCompletedPersonalizationSetup.value = true
         prefs.edit()
             .putString(KEY_USER_NAME, trimmed)
+            .putString(KEY_USER_EMAIL, trimmedEmail)
             .putBoolean(KEY_ONBOARDING_COMPLETED, true)
+            .putBoolean(KEY_PERSONALIZATION_SETUP_COMPLETED, true)
+            .apply()
+    }
+
+    fun reopenPersonalizationSetup() {
+        _hasCompletedPersonalizationSetup.value = false
+        prefs.edit()
+            .putBoolean(KEY_PERSONALIZATION_SETUP_COMPLETED, false)
+            .apply()
+    }
+
+    fun logout() {
+        _hasCompletedOnboarding.value = false
+        _hasCompletedPersonalizationSetup.value = false
+        prefs.edit()
+            .putBoolean(KEY_ONBOARDING_COMPLETED, false)
+            .putBoolean(KEY_PERSONALIZATION_SETUP_COMPLETED, false)
             .apply()
     }
 
@@ -443,7 +653,9 @@ class UserPreferencesManager private constructor(context: Context) {
     companion object {
         private const val PREFS_NAME = "habitlane_user_prefs"
         private const val KEY_USER_NAME = "key_user_name"
-        private const val KEY_ONBOARDING_COMPLETED = "key_onboarding_completed"
+        private const val KEY_USER_EMAIL = "key_user_email"
+        private const val KEY_ONBOARDING_COMPLETED = "key_onboarding_login_v2_completed"
+        private const val KEY_PERSONALIZATION_SETUP_COMPLETED = "key_personalization_setup_v3_completed"
         private const val KEY_THEME_MODE = "key_theme_mode"
         private const val KEY_SOUND_HAPTICS_ENABLED = "key_sound_haptics_enabled"
         private const val KEY_FOCUS_DURATION_MINS = "key_focus_duration_mins"
@@ -468,6 +680,13 @@ class UserPreferencesManager private constructor(context: Context) {
         private const val KEY_TODAY_MOOD = "key_today_mood"
         private const val KEY_DAILY_XP_HISTORY = "key_daily_xp_history"
         private const val KEY_SHIELD_USED_DATES = "key_shield_used_dates"
+        private const val KEY_COMBO_FLASK_TIER = "key_combo_flask_tier"
+        private const val KEY_COMBO_COUNT_DATE = "key_combo_count_date"
+        private const val KEY_COMBO_COUNT_TODAY = "key_combo_count_today"
+        private const val KEY_COMBO_EXPIRES_AT = "key_combo_expires_at"
+        private const val KEY_FOCUS_ARCHETYPE = "key_focus_archetype"
+        private const val KEY_DAILY_TASK_GOAL = "key_daily_task_goal"
+        private const val KEY_WAKE_UP_TIME = "key_wake_up_time"
 
         @Volatile
         private var instance: UserPreferencesManager? = null

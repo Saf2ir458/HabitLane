@@ -47,9 +47,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.habitlane.app.data.local.AppThemeMode
 import com.habitlane.app.ui.theme.CoralRose
-import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.TextMutedSlate
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +61,8 @@ fun SettingsSheet(
     @Suppress("UNUSED_PARAMETER") onUpdateThemeMode: (AppThemeMode) -> Unit,
     onUpdateSoundAndHaptics: (Boolean) -> Unit,
     onResetAndWipeAllData: () -> Unit,
+    onOpenSetupWizard: () -> Unit = {},
+    onLogout: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -91,13 +93,13 @@ fun SettingsSheet(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(ElectricIndigo.copy(alpha = 0.12f)),
+                        .background(WarmSunsetOrange.copy(alpha = 0.12f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Person,
                         contentDescription = null,
-                        tint = ElectricIndigo,
+                        tint = WarmSunsetOrange,
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -119,7 +121,7 @@ fun SettingsSheet(
             // 1. Edit User Name
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "FIRST NAME",
+                    text = "YOUR NAME",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = TextMutedSlate,
@@ -140,7 +142,7 @@ fun SettingsSheet(
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = extendedColors.textPrimary,
                             unfocusedTextColor = extendedColors.textPrimary,
-                            focusedBorderColor = ElectricIndigo,
+                            focusedBorderColor = WarmSunsetOrange,
                             unfocusedBorderColor = extendedColors.divider,
                             focusedContainerColor = extendedColors.pillBackground,
                             unfocusedContainerColor = extendedColors.pillBackground
@@ -150,7 +152,7 @@ fun SettingsSheet(
                         onClick = { onUpdateUserName(nameDraft) },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = ElectricIndigo,
+                            containerColor = WarmSunsetOrange,
                             contentColor = Color.White
                         ),
                         modifier = Modifier.height(52.dp)
@@ -183,7 +185,7 @@ fun SettingsSheet(
                         Icon(
                             imageVector = Icons.Default.VolumeUp,
                             contentDescription = null,
-                            tint = ElectricIndigo,
+                            tint = WarmSunsetOrange,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -207,17 +209,17 @@ fun SettingsSheet(
                     onCheckedChange = onUpdateSoundAndHaptics,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = ElectricIndigo
+                        checkedTrackColor = WarmSunsetOrange
                     )
                 )
             }
 
             HorizontalDivider(thickness = 0.5.dp, color = extendedColors.divider)
 
-            // 3. Reset & Wipe All Data
+            // 3. Personalization & Data
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "DATA & PRIVACY",
+                    text = "PERSONALIZATION & ACCOUNT",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = TextMutedSlate,
@@ -226,6 +228,42 @@ fun SettingsSheet(
                 )
 
                 if (!confirmWipe) {
+                    OutlinedButton(
+                        onClick = onOpenSetupWizard,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, WarmSunsetOrange.copy(alpha = 0.5f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = WarmSunsetOrange)
+                    ) {
+                        Text(
+                            text = "Personalize Rhythm & Regular Medicines",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onLogout,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, TextMutedSlate.copy(alpha = 0.35f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = extendedColors.textPrimary)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Sign Out / Switch Account",
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+
                     OutlinedButton(
                         onClick = { confirmWipe = true },
                         modifier = Modifier
