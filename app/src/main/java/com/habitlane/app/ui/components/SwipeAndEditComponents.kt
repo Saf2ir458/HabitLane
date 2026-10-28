@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -111,23 +112,40 @@ fun SwipeToDeleteRow(
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
         backgroundContent = {
-            if (dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart) {
-                Box(
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .graphicsLayer {
+                        val isSwipingLeft = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                        alpha = if (isSwipingLeft) {
+                            (dismissState.progress * 3.2f).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                    }
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(SoftCrimson)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = "Delete Item",
+                    tint = Color.White,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 5.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(SoftCrimson)
-                        .padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete Item",
-                        tint = Color.White,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+                        .size(21.dp)
+                        .graphicsLayer {
+                            val isSwipingLeft = dismissState.dismissDirection == SwipeToDismissBoxValue.EndToStart
+                            val s = if (isSwipingLeft) {
+                                (0.72f + dismissState.progress * 0.45f).coerceIn(0.72f, 1.15f)
+                            } else {
+                                0.72f
+                            }
+                            scaleX = s
+                            scaleY = s
+                        }
+                )
             }
         },
         content = {
@@ -250,7 +268,7 @@ fun InteractiveBlockDurationScrubber(
                     .drawWithCache {
                         val blockBrush = Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xFFFFB020),
+                                Color(0xFF2B2E36),
                                 WarmSunsetOrange
                             )
                         )
@@ -488,7 +506,7 @@ fun EditTaskSheet(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = WarmSunsetOrange,
-                        contentColor = Color.White
+                        contentColor = Color(0xFF14171E)
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -503,7 +521,8 @@ fun EditTaskSheet(
                     Text(
                         text = "Start ${durationMinutes} min Timer Now",
                         fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        color = Color(0xFF14171E)
                     )
                 }
             }
@@ -651,7 +670,7 @@ fun EditTaskSheet(
                             text = "${mins}m",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else TextMutedSlate
+                                color = if (isSelected) Color(0xFF14171E) else TextMutedSlate
                             ),
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                         )
@@ -688,7 +707,7 @@ fun EditTaskSheet(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else TextMutedSlate
+                                        color = if (isSelected) Color(0xFF14171E) else TextMutedSlate
                                     )
                                 )
                             }
@@ -701,7 +720,7 @@ fun EditTaskSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 12.dp),
+                    .padding(top = 6.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -733,10 +752,10 @@ fun EditTaskSheet(
                         }
                     },
                     enabled = title.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = DeepInk),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE6E8EF)),
                     shape = RoundedCornerShape(50)
                 ) {
-                    Text("Done", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    Text("Done", color = Color(0xFF14171E), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -960,7 +979,7 @@ fun EditTimeBlockSheet(
                                 text = cat,
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else TextMutedSlate
+                                    color = if (isSelected) Color(0xFF14171E) else TextMutedSlate
                                 ),
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             )
@@ -972,7 +991,7 @@ fun EditTimeBlockSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 12.dp),
+                    .padding(top = 6.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1002,10 +1021,10 @@ fun EditTimeBlockSheet(
                         }
                     },
                     enabled = title.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = DeepInk),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE6E8EF)),
                     shape = RoundedCornerShape(50)
                 ) {
-                    Text("Done", color = Color.White, fontWeight = FontWeight.ExtraBold)
+                    Text("Done", color = Color(0xFF14171E), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
@@ -1086,11 +1105,11 @@ fun EditHabitSheet(
                 onValueChange = { title = it },
                 label = { Text("Habit Title", color = TextMutedSlate) },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = extendedColors.pillBackground,
                     unfocusedContainerColor = extendedColors.pillBackground,
-                    focusedBorderColor = ElectricIndigo,
+                    focusedBorderColor = WarmSunsetOrange,
                     unfocusedBorderColor = extendedColors.divider,
                     focusedTextColor = extendedColors.textPrimary,
                     unfocusedTextColor = extendedColors.textPrimary
@@ -1104,10 +1123,10 @@ fun EditHabitSheet(
                     Surface(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { frequency = freq },
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (isSelected) ElectricIndigo else extendedColors.pillBackground
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground
                     ) {
                         Box(
                             modifier = Modifier.padding(vertical = 10.dp),
@@ -1116,8 +1135,8 @@ fun EditHabitSheet(
                             Text(
                                 text = freq,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else TextMutedSlate
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color(0xFF14171E) else TextMutedSlate
                                 )
                             )
                         }
@@ -1128,7 +1147,7 @@ fun EditHabitSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 12.dp),
+                    .padding(top = 8.dp, bottom = 28.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1144,10 +1163,10 @@ fun EditHabitSheet(
                         }
                     },
                     enabled = title.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = ElectricIndigo),
-                    shape = RoundedCornerShape(12.dp)
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE6E8EF)),
+                    shape = RoundedCornerShape(50)
                 ) {
-                    Text("Save Changes", color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("Save Changes", color = Color(0xFF14171E), fontWeight = FontWeight.ExtraBold)
                 }
             }
         }

@@ -457,6 +457,17 @@ object DailyQuotesRepository {
         return quoteNumber.toString() in set
     }
 
+    fun getBookmarkedQuoteNumbers(context: Context): Set<Int> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val set = prefs.getStringSet(KEY_BOOKMARKED_IDS, emptySet()) ?: emptySet()
+        return set.mapNotNull { it.toIntOrNull() }.toSet()
+    }
+
+    fun getBookmarkedQuotes(context: Context): List<MotivationalQuote> {
+        val savedNumbers = getBookmarkedQuoteNumbers(context)
+        return allQuotes.filter { it.number in savedNumbers }
+    }
+
     fun toggleBookmark(context: Context, quoteNumber: Int): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val current = (prefs.getStringSet(KEY_BOOKMARKED_IDS, emptySet()) ?: emptySet()).toMutableSet()

@@ -9,147 +9,147 @@ import androidx.compose.ui.unit.sp
 import com.habitlane.app.R
 
 // =========================================================================
-// Bundled Geometric Sans-Serif (Inter Variable)
-// Immune to OEM device theme font overrides
+// Editorial Geometric Typography (Plus Jakarta Sans + DM Sans)
+// Modeled after the clean, modern typographic DNA of the reference UIs:
+// - Balanced 600 SemiBold / 700 Bold display metrics with tight negative tracking
+// - Crisp 500 Medium pill labels & secondary metadata
+// - Soft Off-White (#ECEDF2) and Muted Silver-Slate (#98A0B0) defaults
 // =========================================================================
-val InterFontFamily = FontFamily(
-    Font(R.font.inter_variable, FontWeight.Normal),
-    Font(R.font.inter_variable, FontWeight.Medium),
-    Font(R.font.inter_variable, FontWeight.SemiBold),
-    Font(R.font.inter_variable, FontWeight.Bold)
+val HabitLaneFontFamily = FontFamily(
+    Font(R.font.dm_sans, FontWeight.Light),
+    Font(R.font.dm_sans, FontWeight.Normal),
+    Font(R.font.dm_sans_500, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_600, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_700, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans_700, FontWeight.ExtraBold),
+    Font(R.font.plus_jakarta_sans_800, FontWeight.Black)
 )
 
-// =========================================================================
-// Linear / Apple Editorial Typography System
-// - Tight negative letter-spacing (-0.5sp) on headers
-// - 15sp SemiBold item titles
-// - 12sp Muted Slate (#94A3B8) metadata
-// =========================================================================
+// Keep alias for any existing references
+val InterFontFamily = HabitLaneFontFamily
 
 val SectionHeaderStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 11.sp,
+    fontFamily = HabitLaneFontFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 11.5.sp,
     lineHeight = 16.sp,
-    letterSpacing = 0.85.sp,
+    letterSpacing = 0.5.sp,
     color = TextMutedSlate
 )
 
 val ItemTitleStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 15.5.sp,
-    lineHeight = 20.sp,
-    letterSpacing = (-0.25).sp
+    fontFamily = HabitLaneFontFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 16.sp,
+    lineHeight = 22.sp,
+    letterSpacing = (-0.2).sp,
+    color = SoftOffWhite
 )
 
 val ItemMetadataStyle = TextStyle(
-    fontFamily = InterFontFamily,
+    fontFamily = HabitLaneFontFamily,
     fontWeight = FontWeight.Medium,
-    fontSize = 12.sp,
-    lineHeight = 16.sp,
-    letterSpacing = (-0.05).sp,
+    fontSize = 12.5.sp,
+    lineHeight = 17.sp,
+    letterSpacing = 0.sp,
     color = TextMutedSlate
 )
 
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 48.sp,
-        lineHeight = 54.sp,
-        letterSpacing = (-1.0).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 46.sp,
+        fontSize = 44.sp,
+        lineHeight = 50.sp,
         letterSpacing = (-0.8).sp
     ),
-    displaySmall = TextStyle(
-        fontFamily = InterFontFamily,
+    displayMedium = TextStyle(
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 38.sp,
-        letterSpacing = (-0.7).sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.65).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
         letterSpacing = (-0.6).sp
     ),
-    headlineSmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
+    displaySmall = TextStyle(
+        fontFamily = HabitLaneFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 30.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.5).sp
+    ),
+    headlineLarge = TextStyle(
+        fontFamily = HabitLaneFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.4).sp
+    ),
+    headlineMedium = TextStyle(
+        fontFamily = HabitLaneFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 22.5.sp,
+        lineHeight = 29.sp,
+        letterSpacing = (-0.35).sp
+    ),
+    headlineSmall = TextStyle(
+        fontFamily = HabitLaneFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 19.5.sp,
+        lineHeight = 26.sp,
+        letterSpacing = (-0.25).sp
     ),
     titleLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    // 15.5sp Bold Item Titles
-    titleMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 15.5.sp,
-        lineHeight = 20.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.25).sp
+    ),
+    titleMedium = TextStyle(
+        fontFamily = HabitLaneFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
         letterSpacing = (-0.15).sp
     ),
+    titleSmall = TextStyle(
+        fontFamily = HabitLaneFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = (-0.05).sp
+    ),
     bodyLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
+        fontSize = 15.5.sp,
+        lineHeight = 23.sp,
         letterSpacing = 0.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.sp
     ),
-    // 12sp Muted Slate (#94A3B8) Metadata
     bodySmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontFamily = HabitLaneFontFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.5.sp,
+        lineHeight = 17.sp,
         letterSpacing = 0.sp,
         color = TextMutedSlate
     ),
     labelLarge = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 13.sp,
+        fontSize = 13.5.sp,
         lineHeight = 18.sp,
-        letterSpacing = (-0.1).sp
+        letterSpacing = (-0.05).sp
     ),
-    // 12sp Muted Slate (#94A3B8) Metadata / Labels
     labelMedium = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -157,11 +157,11 @@ val Typography = Typography(
         color = TextMutedSlate
     ),
     labelSmall = TextStyle(
-        fontFamily = InterFontFamily,
+        fontFamily = HabitLaneFontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.2.sp,
+        lineHeight = 15.sp,
+        letterSpacing = 0.1.sp,
         color = TextMutedSlate
     )
 )

@@ -181,9 +181,9 @@ fun XpElixirCelebrationModal(
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color(0xFFFF8C3B),
-                                        Color(0xFFFFB86C),
-                                        Color(0xFFFFF3E2)
+                                        Color(0xFF1A1C22),
+                                        Color(0xFF343842),
+                                        Color(0xFFECEEF2)
                                     )
                                 )
                             ),
@@ -322,7 +322,7 @@ fun XpElixirCelebrationModal(
                                     shape = RoundedCornerShape(14.dp),
                                     color = when {
                                         isSelected -> WarmSunsetOrange.copy(alpha = 0.12f)
-                                        isUnlocked -> Color(0xFFFFF7ED)
+                                        isUnlocked -> Color(0xFFEDEFF3)
                                         else -> Color(0xFFF5F6F8)
                                     },
                                     border = BorderStroke(
@@ -525,11 +525,11 @@ private fun XpMedallionBurstCanvas(
             drawPath(path = starPath, color = Color.White.copy(alpha = 0.92f))
         }
 
-        // 3. Outer golden glow aura
+        // 3. Outer platinum-silver glow aura
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFE066).copy(alpha = 0.55f),
+                    Color(0xFFE2E5EC).copy(alpha = 0.55f),
                     Color.Transparent
                 ),
                 center = center,
@@ -539,13 +539,13 @@ private fun XpMedallionBurstCanvas(
             center = center
         )
 
-        // 4. Outer 3D Gold Coin Rim
+        // 4. Outer 3D Platinum-Gunmetal Medallion Rim
         drawCircle(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFFFEA79),
-                    Color(0xFFF59E0B),
-                    Color(0xFFD97706)
+                    Color(0xFFF3F4F7),
+                    Color(0xFF9CA3AF),
+                    Color(0xFF374151)
                 ),
                 start = Offset(center.x - coinRadius, center.y - coinRadius),
                 end = Offset(center.x + coinRadius, center.y + coinRadius)
@@ -554,12 +554,12 @@ private fun XpMedallionBurstCanvas(
             center = center
         )
 
-        // 5. Inner Recessed Coin Face
+        // 5. Inner Recessed Medallion Face
         drawCircle(
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color(0xFFFFF08A),
-                    Color(0xFFFBBF24)
+                    Color(0xFFFFFFFF),
+                    Color(0xFFD1D5DB)
                 ),
                 start = Offset(center.x - coinRadius * 0.78f, center.y - coinRadius * 0.78f),
                 end = Offset(center.x + coinRadius * 0.78f, center.y + coinRadius * 0.78f)

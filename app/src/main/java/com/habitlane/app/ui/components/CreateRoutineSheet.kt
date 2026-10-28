@@ -3,6 +3,7 @@ package com.habitlane.app.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +18,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.NightsStay
@@ -54,9 +58,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.habitlane.app.ui.theme.ElectricIndigo
+import com.habitlane.app.ui.theme.DeepInk
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.SectionHeaderStyle
+import com.habitlane.app.ui.theme.TextMutedSlate
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 
 data class RoutineCategoryOption(
     val name: String,
@@ -64,12 +70,65 @@ data class RoutineCategoryOption(
     val colorHex: String
 )
 
+private data class RoutineStarterTemplate(
+    val title: String,
+    val category: RoutineCategoryOption,
+    val steps: List<Pair<String, Int>>
+)
+
 val ROUTINE_CATEGORY_OPTIONS = listOf(
-    RoutineCategoryOption("Morning", "morning", "#F59E0B"),
-    RoutineCategoryOption("Study", "study", "#4F46E5"),
+    RoutineCategoryOption("Morning", "morning", "#FF6B2B"),
+    RoutineCategoryOption("Study", "study", "#F59E0B"),
     RoutineCategoryOption("Workout", "workout", "#10B981"),
     RoutineCategoryOption("Night", "night", "#38BDF8"),
-    RoutineCategoryOption("Custom", "repeat", "#4F46E5")
+    RoutineCategoryOption("Custom", "repeat", "#FF6B2B")
+)
+
+private val ROUTINE_STARTER_TEMPLATES = listOf(
+    RoutineStarterTemplate(
+        title = "Morning Energizer",
+        category = ROUTINE_CATEGORY_OPTIONS[0],
+        steps = listOf(
+            "Drink a full glass of water" to 2,
+            "Light stretch & mobility" to 5,
+            "Review top 3 priorities" to 5
+        )
+    ),
+    RoutineStarterTemplate(
+        title = "Deep Study Block",
+        category = ROUTINE_CATEGORY_OPTIONS[1],
+        steps = listOf(
+            "Clear desk & silence phone" to 2,
+            "Focused study sprint" to 25,
+            "Active recall summary" to 5
+        )
+    ),
+    RoutineStarterTemplate(
+        title = "Quick Home Workout",
+        category = ROUTINE_CATEGORY_OPTIONS[2],
+        steps = listOf(
+            "Dynamic warm-up" to 5,
+            "Core & bodyweight circuit" to 15,
+            "Cool-down stretch" to 5
+        )
+    ),
+    RoutineStarterTemplate(
+        title = "Evening Wind-Down",
+        category = ROUTINE_CATEGORY_OPTIONS[3],
+        steps = listOf(
+            "Tidy workspace for tomorrow" to 5,
+            "Digital sunset (screens off)" to 10,
+            "Read or reflect" to 15
+        )
+    )
+)
+
+private val QUICK_STEP_SUGGESTIONS = listOf(
+    "Drink water" to 2,
+    "Stretch & breathe" to 5,
+    "Plan top 3 tasks" to 5,
+    "Read 10 pages" to 15,
+    "Tidy desk" to 5
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,17 +146,18 @@ fun CreateRoutineSheet(
     val steps = remember { mutableStateListOf<Pair<String, Int>>() }
     var newStepTitle by remember { mutableStateOf("") }
     var newStepDuration by remember { mutableIntStateOf(5) }
+    val stepDurationPresets = listOf(2, 5, 10, 15, 25, 30)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = extendedColors.surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(vertical = 10.dp)
-                    .size(width = 32.dp, height = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
                     .clip(CircleShape)
                     .background(extendedColors.textTertiary.copy(alpha = 0.4f))
             )
@@ -106,9 +166,11 @@ fun CreateRoutineSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 8.dp)
                 .imePadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header
@@ -117,16 +179,18 @@ fun CreateRoutineSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "New Routine",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 22.sp
+                        ),
                         color = extendedColors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Build a multi-step sequence that sets up your flow",
+                        text = "Pick a 1-tap starter template or build your own sequence",
                         style = MaterialTheme.typography.bodySmall,
                         color = extendedColors.textSecondary
                     )
@@ -135,8 +199,8 @@ fun CreateRoutineSheet(
                 val catColor = Color(android.graphics.Color.parseColor(selectedCategory.colorHex))
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(13.dp))
                         .background(catColor.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -150,8 +214,72 @@ fun CreateRoutineSheet(
                         },
                         contentDescription = null,
                         tint = catColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(21.dp)
                     )
+                }
+            }
+
+            // 1-Tap Starter Templates
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = WarmSunsetOrange,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "1-TAP STARTER TEMPLATES",
+                        style = SectionHeaderStyle
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ROUTINE_STARTER_TEMPLATES.forEach { template ->
+                        val isTemplateActive = title == template.title
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isTemplateActive) WarmSunsetOrange.copy(alpha = 0.14f) else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isTemplateActive) WarmSunsetOrange else extendedColors.divider
+                            ),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    title = template.title
+                                    selectedCategory = template.category
+                                    steps.clear()
+                                    steps.addAll(template.steps)
+                                }
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = template.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isTemplateActive) WarmSunsetOrange else extendedColors.textPrimary
+                                )
+                                Text(
+                                    text = "${template.steps.size} steps • ${template.steps.sumOf { it.second }}m",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextMutedSlate,
+                                    fontSize = 10.5.sp
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -160,16 +288,16 @@ fun CreateRoutineSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Routine Title (e.g. Morning Focus, Evening Wind-Down)", color = extendedColors.textSecondary) },
+                label = { Text("Routine Title (e.g. Morning Focus, Evening Wind-Down)") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = extendedColors.pillBackground,
                     unfocusedContainerColor = extendedColors.pillBackground,
-                    focusedBorderColor = ElectricIndigo,
+                    focusedBorderColor = WarmSunsetOrange,
                     unfocusedBorderColor = extendedColors.divider,
-                    focusedLabelColor = ElectricIndigo,
+                    focusedLabelColor = WarmSunsetOrange,
                     unfocusedLabelColor = extendedColors.textSecondary,
                     focusedTextColor = extendedColors.textPrimary,
                     unfocusedTextColor = extendedColors.textPrimary
@@ -179,7 +307,7 @@ fun CreateRoutineSheet(
             // Category Chips
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Category",
+                    text = "CATEGORY",
                     style = SectionHeaderStyle
                 )
                 LazyRow(
@@ -187,24 +315,23 @@ fun CreateRoutineSheet(
                 ) {
                     items(ROUTINE_CATEGORY_OPTIONS) { cat ->
                         val isSelected = selectedCategory.name == cat.name
-                        val cColor = Color(android.graphics.Color.parseColor(cat.colorHex))
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(50))
                                 .clickable { selectedCategory = cat },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground,
                             border = BorderStroke(
-                                0.5.dp,
-                                if (isSelected) ElectricIndigo else extendedColors.divider
+                                1.dp,
+                                if (isSelected) WarmSunsetOrange else extendedColors.divider
                             )
                         ) {
                             Text(
                                 text = cat.name,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else extendedColors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) Color(0xFF14171E) else extendedColors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -212,42 +339,44 @@ fun CreateRoutineSheet(
             }
 
             // Step Builder Section
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Steps sequence (${steps.size})",
+                        text = "STEPS SEQUENCE (${steps.size})",
                         style = SectionHeaderStyle
                     )
                     Text(
-                        text = "${steps.sumOf { it.second }} min total",
+                        text = "${steps.sumOf { it.second }} min total • +40 XP full flow",
                         style = MaterialTheme.typography.labelSmall,
                         color = activeCatColor,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold
                     )
                 }
 
                 // Existing added steps
                 steps.forEachIndexed { index, (stepTitle, stepMins) ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         color = extendedColors.pillBackground,
-                        border = BorderStroke(0.5.dp, extendedColors.divider),
+                        border = BorderStroke(1.dp, extendedColors.divider),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
                                 text = "${index + 1}. $stepTitle",
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = FontWeight.SemiBold
+                                ),
                                 color = extendedColors.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
@@ -258,18 +387,19 @@ fun CreateRoutineSheet(
                                 Surface(
                                     shape = CircleShape,
                                     color = extendedColors.surface,
-                                    border = BorderStroke(0.5.dp, extendedColors.divider)
+                                    border = BorderStroke(0.8.dp, extendedColors.divider)
                                 ) {
                                     Text(
                                         text = "${stepMins}m",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = extendedColors.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        fontWeight = FontWeight.Bold,
+                                        color = WarmSunsetOrange,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                     )
                                 }
                                 IconButton(
                                     onClick = { steps.removeAt(index) },
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(28.dp)
                                 ) {
                                     Icon(
                                         Icons.Default.Close,
@@ -283,7 +413,48 @@ fun CreateRoutineSheet(
                     }
                 }
 
-                // Add step row
+                // Quick-add step suggestion chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    QUICK_STEP_SUGGESTIONS.forEach { (sugTitle, sugMins) ->
+                        Surface(
+                            shape = CircleShape,
+                            color = extendedColors.pillBackground,
+                            border = BorderStroke(0.8.dp, extendedColors.divider),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    steps.add(sugTitle to sugMins)
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    tint = WarmSunsetOrange,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = "$sugTitle (${sugMins}m)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = extendedColors.textPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Custom Step Input + Duration Chips
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -294,47 +465,23 @@ fun CreateRoutineSheet(
                         onValueChange = { newStepTitle = it },
                         placeholder = {
                             Text(
-                                "Add step (e.g. Drink water)",
+                                "Custom step (e.g. Meditate)",
                                 color = extendedColors.textTertiary,
-                                fontSize = 12.sp
+                                fontSize = 13.sp
                             )
                         },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = extendedColors.pillBackground,
                             unfocusedContainerColor = extendedColors.pillBackground,
-                            focusedBorderColor = ElectricIndigo,
+                            focusedBorderColor = WarmSunsetOrange,
                             unfocusedBorderColor = extendedColors.divider,
                             focusedTextColor = extendedColors.textPrimary,
                             unfocusedTextColor = extendedColors.textPrimary
                         )
                     )
-
-                    // Quick duration stepper
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = extendedColors.pillBackground,
-                        border = BorderStroke(0.5.dp, extendedColors.divider),
-                        modifier = Modifier.clickable {
-                            newStepDuration = when (newStepDuration) {
-                                2 -> 5
-                                5 -> 10
-                                10 -> 15
-                                15 -> 30
-                                else -> 2
-                            }
-                        }
-                    ) {
-                        Text(
-                            text = "${newStepDuration}m",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ElectricIndigo,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp)
-                        )
-                    }
 
                     IconButton(
                         onClick = {
@@ -344,33 +491,81 @@ fun CreateRoutineSheet(
                             }
                         },
                         modifier = Modifier
-                            .size(44.dp)
-                            .background(ElectricIndigo, RoundedCornerShape(12.dp))
+                            .size(48.dp)
+                            .background(Color(0xFFE6E8EF), RoundedCornerShape(14.dp))
                     ) {
                         Icon(
                             Icons.Default.Add,
                             contentDescription = "Add Step",
-                            tint = Color.White
+                            tint = Color(0xFF14171E)
                         )
+                    }
+                }
+
+                // Step Duration Selector Pills
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Step time:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextMutedSlate
+                    )
+                    stepDurationPresets.forEach { dur ->
+                        val isDurSelected = newStepDuration == dur
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isDurSelected) Color(0xFFE6E8EF) else extendedColors.pillBackground,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (isDurSelected) Color(0xFFE6E8EF) else extendedColors.divider
+                            ),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { newStepDuration = dur }
+                        ) {
+                            Text(
+                                text = "${dur}m",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDurSelected) Color(0xFF14171E) else extendedColors.textSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Save Buttons
+            // Primary Save & Cancel Buttons with Comfortable Bottom Clearance
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = extendedColors.textSecondary)
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.height(52.dp)
+                ) {
+                    Text(
+                        "Cancel",
+                        color = extendedColors.textSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
-                Spacer(modifier = Modifier.width(10.dp))
+
                 Button(
                     onClick = {
                         if (title.isNotBlank()) {
+                            if (newStepTitle.isNotBlank()) {
+                                steps.add(Pair(newStepTitle.trim(), newStepDuration))
+                                newStepTitle = ""
+                            }
                             onSave(
                                 title.trim(),
                                 selectedCategory.name,
@@ -382,22 +577,22 @@ fun CreateRoutineSheet(
                     },
                     enabled = title.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ElectricIndigo,
-                        contentColor = Color.White
+                        containerColor = WarmSunsetOrange,
+                        contentColor = Color(0xFF14171E)
                     ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.height(44.dp)
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
                 ) {
                     Text(
                         "Create Routine",
-                        color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                        color = Color(0xFF14171E),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
         }
     }
 }

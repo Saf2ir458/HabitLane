@@ -5,29 +5,78 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Subtle Tactile Drop Shadow for the 3-Piece Geometric Mark -->
+    <!-- 1. Back Layer: 4 Diagonal Medium Cool-Grey Lobes (#9FA0A6) -->
     <path
-        android:fillColor="#268A2800"
-        android:pathData="M30.5,52.2 L38.6,41.7 L45.2,41.7 L30.5,62.0 Z" />
+        android:fillColor="#9FA0A6"
+        android:pathData="M43,43 m-11.5,0 a11.5,11.5 0 1,0 23,0 a11.5,11.5 0 1,0 -23,0" />
     <path
-        android:fillColor="#268A2800"
-        android:pathData="M30.5,65.4 L50.8,36.7 L58.8,47.2 L54.5,53.0 L50.8,48.0 L30.5,76.0 Z" />
+        android:fillColor="#9FA0A6"
+        android:pathData="M65,43 m-11.5,0 a11.5,11.5 0 1,0 23,0 a11.5,11.5 0 1,0 -23,0" />
     <path
-        android:fillColor="#268A2800"
-        android:pathData="M46.2,58.4 L50.5,52.7 L54.8,58.4 L77.5,30.4 L77.5,43.4 L54.8,69.7 Z" />
+        android:fillColor="#9FA0A6"
+        android:pathData="M65,65 m-11.5,0 a11.5,11.5 0 1,0 23,0 a11.5,11.5 0 1,0 -23,0" />
+    <path
+        android:fillColor="#9FA0A6"
+        android:pathData="M43,65 m-11.5,0 a11.5,11.5 0 1,0 23,0 a11.5,11.5 0 1,0 -23,0" />
 
-    <!-- Piece 1: Top-Left Ascending Slash with Flat Horizontal Top & Vertical Left Edge -->
+    <!-- 2. Mid Layer: 4 Cardinal Silver-Grey Lobes (#DCDCE2) with Dark Inner Channels (#161619) -->
+    <path
+        android:fillColor="#DCDCE2"
+        android:pathData="M54,39.5 m-12.5,0 a12.5,12.5 0 1,0 25,0 a12.5,12.5 0 1,0 -25,0" />
+    <path
+        android:fillColor="#DCDCE2"
+        android:pathData="M68.5,54 m-12.5,0 a12.5,12.5 0 1,0 25,0 a12.5,12.5 0 1,0 -25,0" />
+    <path
+        android:fillColor="#DCDCE2"
+        android:pathData="M54,68.5 m-12.5,0 a12.5,12.5 0 1,0 25,0 a12.5,12.5 0 1,0 -25,0" />
+    <path
+        android:fillColor="#DCDCE2"
+        android:pathData="M39.5,54 m-12.5,0 a12.5,12.5 0 1,0 25,0 a12.5,12.5 0 1,0 -25,0" />
+
+    <path
+        android:fillColor="#161619"
+        android:pathData="M54,39.5 m-8.8,0 a8.8,8.8 0 1,0 17.6,0 a8.8,8.8 0 1,0 -17.6,0" />
+    <path
+        android:fillColor="#161619"
+        android:pathData="M68.5,54 m-8.8,0 a8.8,8.8 0 1,0 17.6,0 a8.8,8.8 0 1,0 -17.6,0" />
+    <path
+        android:fillColor="#161619"
+        android:pathData="M54,68.5 m-8.8,0 a8.8,8.8 0 1,0 17.6,0 a8.8,8.8 0 1,0 -17.6,0" />
+    <path
+        android:fillColor="#161619"
+        android:pathData="M39.5,54 m-8.8,0 a8.8,8.8 0 1,0 17.6,0 a8.8,8.8 0 1,0 -17.6,0" />
+
+    <!-- 3. Foreground Layer: 4 Interlocking Pure White Sweeping Ribbons -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M39,43 C39,23 69,23 69,43 Q69,51 58,54" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M65,39 C85,39 85,69 65,69 Q57,69 54,58" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M69,65 C69,85 39,85 39,65 Q39,57 50,54" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M43,69 C23,69 23,39 43,39 Q51,39 54,50" />
+
+    <!-- 4. Crisp White Concave Star Frame + Dark Central 4-Pointed Concave Star Cutout -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M30.5,51.0 L38.6,40.5 L45.2,40.5 L30.5,60.8 Z" />
-
-    <!-- Piece 2: Middle Ascending Chevron Ribbon with Peak & Right Step -->
+        android:pathData="M54,35 Q61,47 73,54 Q61,61 54,73 Q47,61 35,54 Q47,47 54,35 Z" />
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M30.5,64.2 L50.8,35.5 L58.8,46.0 L54.5,51.8 L50.8,46.8 L30.5,74.8 Z" />
-
-    <!-- Piece 3: Right Bold Checkmark Sweeping to Sharp Top-Right Tip -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M46.2,57.2 L50.5,51.5 L54.8,57.2 L77.5,29.2 L77.5,42.2 L54.8,68.5 Z" />
+        android:fillColor="#161619"
+        android:pathData="M54,43 Q55.8,52.2 65,54 Q55.8,55.8 54,65 Q52.2,55.8 43,54 Q52.2,52.2 54,43 Z" />
 </vector>

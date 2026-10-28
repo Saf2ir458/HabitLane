@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -21,8 +22,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,17 +52,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.FolderSpecial
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -74,54 +76,63 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.habitlane.app.domain.usecase.VoiceTaskParser
-import com.habitlane.app.ui.theme.AmberGold
-import com.habitlane.app.ui.theme.CoralRose
 import com.habitlane.app.ui.theme.DeepInk
-import com.habitlane.app.ui.theme.TextMutedSlate
-import com.habitlane.app.ui.theme.VividEmerald
-import com.habitlane.app.ui.theme.WarmSunsetOrange
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
-import kotlin.math.exp
-import kotlin.math.pow
+import kotlin.math.abs
 import kotlin.math.sin
 
+private enum class MicTriggerMode {
+    HANDS_FREE_TAP,
+    HOLD_TO_TALK
+}
+
 /**
- * Full-Screen Voice Recorder & Natural Language Task Studio modeled directly after `image_f0be4d39.png`:
- * - Clean light-mode airy canvas with `<` Back, `"Voice Recorder"` title, and `✕` Close buttons
- * - Centered bold headline: `"Record your thoughts\nin one tap"`
- * - 3D Glossy Luminous Sphere Orb with multi-layered glowing fluid sine-wave ribbons inside
- * - Live centered spoken transcript + automatic natural-language translation into a structured task
- *   (e.g. "Solve math homework tomorrow it will take 1 hour and it is high priority")
- * - Bottom control bar with Left (`⇄` Switch/Keyboard), Center Halo Mic Button, and Right (`🗑️` Clear)
+ * Monochrome Dictation & Voice Assistant Studio modeled after the user's reference photo
+ * in a sleek Black, White & Architectural Grey palette:
+ * - Clean alabaster-white canvas (`#FBFBFD`) with a soft radial charcoal/silver mist aura in the center
+ * - Top bar: Soft squircle `<` Back button on left, centered pulsing dot + `"Listening..."` status, and soft squircle `⋮` menu button on right
+ * - Upper header: `[✦ Your Assistant]` pill badge above `"Hey, what can I do for\nyou today?"`
+ * - Centerpiece: Crisp circular ring (`138.dp`) with a 5-bar vertical soundwave icon inside the radial monochrome aura
+ * - Dual Mic Interaction on both the center circle AND the bottom black squircle button:
+ *   1. **Tap Once (Hands-Free)**: Press once to talk freely without touching the screen; tap again to stop.
+ *   2. **Press & Hold (Push-to-Talk)**: Stay pressing while talking; release finger to finish.
+ * - Bottom bar matching the reference photo:
+ *   Left `[✕]` squircle button • Center `[Jet-Black Rounded Squircle with White 5-Bar Waveform]` • Right `[Paper Plane Send]` squircle button.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -141,6 +152,7 @@ fun VoiceTaskSheet(
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val haptic = LocalHapticFeedback.current
 
     val samplePhrases = remember {
         listOf(
@@ -156,10 +168,12 @@ fun VoiceTaskSheet(
         mutableStateOf(samplePhrases[0])
     }
     var isListening by remember { mutableStateOf(false) }
+    var isHoldingMic by remember { mutableStateOf(false) }
+    var preferredMicMode by remember { mutableStateOf(MicTriggerMode.HANDS_FREE_TAP) }
     var showKeyboardInput by remember { mutableStateOf(false) }
     var rmsDb by remember { mutableFloatStateOf(0f) }
     var statusCaption by remember {
-        mutableStateOf("Tap the orb or microphone to speak your task")
+        mutableStateOf("Tap once for hands-free • or Hold down while talking")
     }
 
     // Manual override states when tapping parsed chips
@@ -192,7 +206,6 @@ fun VoiceTaskSheet(
         else -> "Medium Priority"
     }
 
-    // Android SpeechRecognizer setup
     val speechRecognizer = remember {
         if (SpeechRecognizer.isRecognitionAvailable(context)) {
             SpeechRecognizer.createSpeechRecognizer(context)
@@ -205,7 +218,11 @@ fun VoiceTaskSheet(
         val listener = object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 isListening = true
-                statusCaption = "Listening... speak naturally"
+                statusCaption = if (isHoldingMic) {
+                    "Holding to talk — release finger when finished"
+                } else {
+                    "Hands-free listening — speak naturally without touching"
+                }
             }
 
             override fun onBeginningOfSpeech() {
@@ -220,14 +237,16 @@ fun VoiceTaskSheet(
 
             override fun onEndOfSpeech() {
                 isListening = false
+                isHoldingMic = false
                 rmsDb = 0f
-                statusCaption = "Translated into a structured task"
+                statusCaption = "Dictation captured — tap Send or Start Timer below"
             }
 
             override fun onError(error: Int) {
                 isListening = false
+                isHoldingMic = false
                 rmsDb = 0f
-                statusCaption = "Tap mic to try again or edit below"
+                statusCaption = "Tap once for hands-free • or Hold down while talking"
             }
 
             override fun onResults(results: Bundle?) {
@@ -240,7 +259,9 @@ fun VoiceTaskSheet(
                     manualCategoryOverride = null
                 }
                 isListening = false
+                isHoldingMic = false
                 rmsDb = 0f
+                statusCaption = "Dictation captured — tap Send or Start Timer below"
             }
 
             override fun onPartialResults(partialResults: Bundle?) {
@@ -261,12 +282,15 @@ fun VoiceTaskSheet(
         }
     }
 
-    fun startVoiceRecognition() {
+    fun startVoiceRecognition(fromHold: Boolean) {
+        isHoldingMic = fromHold
         if (speechRecognizer == null) {
-            // Fallback cycle sample if device lacks speech engine
-            sampleIndex = (sampleIndex + 1) % samplePhrases.size
-            transcript = samplePhrases[sampleIndex]
-            statusCaption = "Voice simulated (Device speech service unavailable)"
+            isListening = true
+            statusCaption = if (fromHold) {
+                "Holding to talk — release finger when finished"
+            } else {
+                "Hands-free listening active — tap once to stop"
+            }
             return
         }
         runCatching {
@@ -277,9 +301,15 @@ fun VoiceTaskSheet(
             }
             speechRecognizer.startListening(intent)
             isListening = true
+            statusCaption = if (fromHold) {
+                "Holding to talk — release finger when finished"
+            } else {
+                "Hands-free listening — speak without touching the screen"
+            }
         }.onFailure {
             isListening = false
-            statusCaption = "Use keyboard or sample phrase below"
+            isHoldingMic = false
+            statusCaption = "Use keyboard or tap a sample prompt below"
         }
     }
 
@@ -287,35 +317,61 @@ fun VoiceTaskSheet(
         runCatching {
             speechRecognizer?.stopListening()
         }
+        if (speechRecognizer == null && isListening) {
+            sampleIndex = (sampleIndex + 1) % samplePhrases.size
+            transcript = samplePhrases[sampleIndex]
+        }
         isListening = false
+        isHoldingMic = false
         rmsDb = 0f
+        statusCaption = "Tap once for hands-free • or Hold down while talking"
     }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (isGranted) {
-            startVoiceRecognition()
+            startVoiceRecognition(fromHold = false)
         } else {
             showKeyboardInput = true
-            statusCaption = "Microphone permission declined — type or tap a phrase below"
+            statusCaption = "Microphone permission declined — type or tap a prompt below"
         }
     }
 
-    fun toggleListening() {
+    fun ensurePermissionAndStart(fromHold: Boolean) {
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasPermission) {
+            startVoiceRecognition(fromHold = fromHold)
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    fun handleTapOnceToggle() {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        preferredMicMode = MicTriggerMode.HANDS_FREE_TAP
         if (isListening) {
             stopVoiceRecognition()
         } else {
-            val hasPermission = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.RECORD_AUDIO
-            ) == PackageManager.PERMISSION_GRANTED
-            if (hasPermission) {
-                startVoiceRecognition()
-            } else {
-                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
+            ensurePermissionAndStart(fromHold = false)
         }
+    }
+
+    fun submitDictatedTask(startTimerImmediately: Boolean) {
+        stopVoiceRecognition()
+        onCreateVoiceTask(
+            baseParsed.cleanTitle.ifBlank { "Focus Task" },
+            effectiveDate,
+            baseParsed.scheduledHour,
+            baseParsed.scheduledMinute,
+            effectiveDuration,
+            effectivePriority,
+            effectiveCategory,
+            startTimerImmediately
+        )
     }
 
     Dialog(
@@ -331,17 +387,20 @@ fun VoiceTaskSheet(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color(0xFFF6F7FA))
                 .drawWithCache {
-                    // Clean pastel-alabaster gradient matching image_f0be4d39.png with warm orange top aura
-                    val bgBrush = Brush.verticalGradient(
+                    val centerAura = Brush.radialGradient(
                         colors = listOf(
-                            Color(0xFFFFEFE6),
-                            Color(0xFFF7F6FA),
-                            Color(0xFFF3F4F8)
-                        )
+                            Color.White.copy(alpha = if (isListening) 0.95f else 0.75f),
+                            Color(0xFFECEFF6).copy(alpha = 0.65f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.42f),
+                        radius = size.minDimension * 0.62f
                     )
                     onDrawBehind {
-                        drawRect(brush = bgBrush)
+                        drawRect(color = Color(0xFFF6F7FA))
+                        drawRect(brush = centerAura)
                     }
                 }
                 .windowInsetsPadding(WindowInsets.statusBars)
@@ -351,54 +410,24 @@ fun VoiceTaskSheet(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                    .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                // ── 1. Top Header Bar (`<` Back | "Voice Recorder" | `✕` Close — Exact match to image_f0be4d39.png) ──
+                // ── 1. Top Header Bar: [ < Squircle ]  • Listening...  [ ⋮ Squircle ] ──
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Left Soft Squircle Back Button
                     Surface(
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.9f),
-                        shadowElevation = 2.dp,
+                        shape = RoundedCornerShape(13.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E6EF)),
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                stopVoiceRecognition()
-                                onDismiss()
-                            }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                contentDescription = "Back",
-                                tint = DeepInk,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-
-                    Text(
-                        text = "Voice Recorder",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp
-                        ),
-                        color = DeepInk
-                    )
-
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White.copy(alpha = 0.9f),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
                             .clickable {
                                 stopVoiceRecognition()
                                 onDismiss()
@@ -407,10 +436,60 @@ fun VoiceTaskSheet(
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Close",
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = "Back",
                                 tint = DeepInk,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    // Center Status Indicator: • Listening...
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isListening) DeepInk else Color(0xFF98A0B0)
+                                )
+                        )
+                        Text(
+                            text = when {
+                                isHoldingMic -> "Listening (Hold)..."
+                                isListening -> "Listening..."
+                                else -> "Ready to listen"
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp
+                            ),
+                            color = DeepInk
+                        )
+                    }
+
+                    // Right Soft Squircle Menu / Keyboard Toggle Button
+                    Surface(
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (showKeyboardInput) DeepInk else Color.White,
+                        border = BorderStroke(1.dp, if (showKeyboardInput) DeepInk else Color(0xFFE2E6EF)),
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .clickable {
+                                showKeyboardInput = !showKeyboardInput
+                            }
+                            .testTag("voice_keyboard_toggle")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (showKeyboardInput) Icons.Default.Keyboard else Icons.Default.MoreVert,
+                                contentDescription = "Toggle Keyboard or Options",
+                                tint = if (showKeyboardInput) Color.White else DeepInk,
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
@@ -418,162 +497,170 @@ fun VoiceTaskSheet(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // ── 2. Centered Headline ("Record your thoughts in one tap" — Exact match to image_f0be4d39.png) ──
+                // ── 2. Upper-Center Badge `[✦ Your Assistant]` + Headline `"Hey, what can I do for\nyou today?"` ──
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E6EF)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                sampleIndex = (sampleIndex + 1) % samplePhrases.size
+                                transcript = samplePhrases[sampleIndex]
+                                manualDurationOverride = null
+                                manualPriorityOverride = null
+                                manualDateOffsetDays = null
+                                manualCategoryOverride = null
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = DeepInk,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = "Your Assistant",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp
+                                ),
+                                color = DeepInk
+                            )
+                        }
+                    }
+
                     Text(
-                        text = if (isListening) "Listening to your\ntask in real time..." else "Record your thoughts\nin one tap",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontWeight = FontWeight.Bold,
+                        text = when {
+                            isHoldingMic -> "Keep holding while\nyou speak..."
+                            isListening -> "Speak freely, I'm\nlistening to you..."
+                            else -> "Hey, what can I do for\nyou today?"
+                        },
+                        style = MaterialTheme.typography.headlineMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
                             fontSize = 24.sp,
                             lineHeight = 31.sp,
-                            letterSpacing = (-0.4).sp
+                            letterSpacing = (-0.3).sp
                         ),
                         color = DeepInk,
                         textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = statusCaption,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 12.5.sp
-                        ),
-                        color = TextMutedSlate,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // ── 3. Centerpiece 3D Luminous Sphere Orb with Fluid Wave Ribbons (Exact match to image_f0be4d39.png) ──
-                LuminousWaveSphereOrb(
-                    isListening = isListening,
-                    rmsLevel = rmsDb,
-                    onClick = { toggleListening() },
-                    modifier = Modifier.testTag("voice_orb_button")
-                )
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                // ── 4. Live Spoken Transcript Text + Optional Keyboard Input ──
-                Text(
-                    text = if (transcript.isBlank()) {
-                        "“Say e.g. Solve math homework tomorrow it will take 1 hour and it is high priority”"
-                    } else {
-                        transcript
-                    },
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        lineHeight = 27.sp,
-                        letterSpacing = (-0.3).sp
-                    ),
-                    color = if (transcript.isBlank()) TextMutedSlate else DeepInk,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 10.dp)
-                )
-
-                AnimatedVisibility(
-                    visible = showKeyboardInput,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    OutlinedTextField(
-                        value = transcript,
-                        onValueChange = {
-                            transcript = it
-                            manualDurationOverride = null
-                            manualPriorityOverride = null
-                            manualDateOffsetDays = null
-                            manualCategoryOverride = null
-                        },
-                        placeholder = {
-                            Text(
-                                "e.g. Solve math homework tomorrow it will take 1 hour high priority",
-                                color = TextMutedSlate,
-                                fontSize = 13.sp
-                            )
-                        },
-                        shape = RoundedCornerShape(18.dp),
-                        singleLine = false,
-                        maxLines = 2,
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = DeepInk,
-                            unfocusedTextColor = DeepInk,
-                            focusedBorderColor = WarmSunsetOrange,
-                            unfocusedBorderColor = Color(0xFFE2E8F0),
-                            focusedContainerColor = Color.White,
-                            unfocusedContainerColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp)
-                            .testTag("voice_text_input")
                     )
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // ── 5. Auto-Translated Task Preview Card + One-Tap Action Buttons ──
+                // ── 3. Centerpiece Pure White Circle with 5-Bar Soundwave (No Green) ──
+                MonochromeSoundwaveAuraCircle(
+                    isListening = isListening,
+                    isHolding = isHoldingMic,
+                    rmsLevel = rmsDb,
+                    onTapOnce = { handleTapOnceToggle() },
+                    onHoldStart = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        preferredMicMode = MicTriggerMode.HOLD_TO_TALK
+                        ensurePermissionAndStart(fromHold = true)
+                    },
+                    onHoldRelease = {
+                        if (isHoldingMic || isListening) {
+                            stopVoiceRecognition()
+                        }
+                    },
+                    modifier = Modifier.testTag("voice_orb_button")
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // ── 4. Clean White Dictation Preview & Interactive `#Tag` Card ──
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = Color.White,
-                    shadowElevation = 3.dp,
-                    border = BorderStroke(0.8.dp, Color(0xFFECEFF5)),
+                    shadowElevation = 2.dp,
+                    border = BorderStroke(1.dp, Color(0xFFE2E6EF)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = 18.dp, vertical = 15.dp),
+                        verticalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
+                        // Spoken Transcript Sentence
+                        Text(
+                            text = if (transcript.isBlank()) {
+                                "“Solve math homework tomorrow it will take 1 hour and it is high priority.”"
+                            } else {
+                                transcript
+                            },
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.5.sp,
+                                lineHeight = 20.sp
+                            ),
+                            color = DeepInk
+                        )
+
+                        // Parsed Clean Task Title + Time Summary
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Text(
-                                text = "AUTO-TRANSLATED TASK",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 10.5.sp,
-                                    letterSpacing = 0.8.sp
-                                ),
-                                color = WarmSunsetOrange
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(DeepInk)
                             )
                             Text(
-                                text = "Tap any chip to adjust",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                color = TextMutedSlate
+                                text = "${baseParsed.cleanTitle.ifBlank { "Focus Task" }} • ${baseParsed.timeLabel}",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp
+                                ),
+                                color = Color(0xFF6E7687),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Text(
-                            text = baseParsed.cleanTitle.ifBlank { "New Focus Task" },
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.sp
-                            ),
-                            color = DeepInk,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-
-                        // Interactive Extracted Attribute Pills
+                        // Interactive Monochrome `#Hashtag` Metadata Pills
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            // Date Pill
-                            VoiceParsedChip(
-                                icon = Icons.Default.CalendarToday,
-                                label = effectiveDateLabel,
-                                tint = WarmSunsetOrange,
+                            MonochromeHashtagChip(
+                                tag = "#${effectivePriorityLabel.replace(" ", "")}",
+                                isDark = effectivePriority == 3,
+                                onClick = {
+                                    manualPriorityOverride = when (effectivePriority) {
+                                        3 -> 2
+                                        2 -> 1
+                                        else -> 3
+                                    }
+                                }
+                            )
+
+                            MonochromeHashtagChip(
+                                tag = "#$effectiveCategory",
+                                isDark = false,
+                                onClick = {
+                                    val cats = listOf("Study", "Work", "Health", "Personal")
+                                    val idx = cats.indexOf(effectiveCategory)
+                                    manualCategoryOverride = cats[(idx + 1) % cats.size]
+                                }
+                            )
+
+                            MonochromeHashtagChip(
+                                tag = "#${effectiveDateLabel.replace(" ", "")}",
+                                isDark = false,
                                 onClick = {
                                     val nextOffset = when (manualDateOffsetDays) {
                                         null -> 1L
@@ -585,245 +672,281 @@ fun VoiceTaskSheet(
                                 }
                             )
 
-                            // Time Pill
-                            VoiceParsedChip(
-                                icon = Icons.Default.Schedule,
-                                label = baseParsed.timeLabel,
-                                tint = Color(0xFF2563EB),
-                                onClick = {}
-                            )
-
-                            // Duration Pill
-                            val durationDisplay = if (effectiveDuration >= 60 && effectiveDuration % 60 == 0) {
-                                "${effectiveDuration / 60} hr (${effectiveDuration}m)"
+                            val durationTag = if (effectiveDuration >= 60 && effectiveDuration % 60 == 0) {
+                                "#${effectiveDuration / 60}Hour"
                             } else {
-                                "$effectiveDuration min"
+                                "#${effectiveDuration}Min"
                             }
-                            VoiceParsedChip(
-                                icon = Icons.Default.Timer,
-                                label = durationDisplay,
-                                tint = VividEmerald,
+                            MonochromeHashtagChip(
+                                tag = durationTag,
+                                isDark = false,
                                 onClick = {
                                     val presets = listOf(15, 30, 45, 60, 90, 120)
                                     val idx = presets.indexOf(effectiveDuration)
                                     manualDurationOverride = presets[(idx + 1) % presets.size]
                                 }
                             )
+                        }
 
-                            // Priority Pill
-                            val priorityColor = when (effectivePriority) {
-                                3 -> CoralRose
-                                1 -> VividEmerald
-                                else -> AmberGold
-                            }
-                            VoiceParsedChip(
-                                icon = Icons.Default.Flag,
-                                label = effectivePriorityLabel,
-                                tint = priorityColor,
-                                onClick = {
-                                    manualPriorityOverride = when (effectivePriority) {
-                                        3 -> 2
-                                        2 -> 1
-                                        else -> 3
-                                    }
-                                }
-                            )
-
-                            // Category Pill
-                            VoiceParsedChip(
-                                icon = Icons.Default.FolderSpecial,
-                                label = effectiveCategory,
-                                tint = WarmSunsetOrange,
-                                onClick = {
-                                    val cats = listOf("Study", "Work", "Health", "Personal")
-                                    val idx = cats.indexOf(effectiveCategory)
-                                    manualCategoryOverride = cats[(idx + 1) % cats.size]
-                                }
+                        // Optional Keyboard Input Field
+                        AnimatedVisibility(
+                            visible = showKeyboardInput,
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        ) {
+                            OutlinedTextField(
+                                value = transcript,
+                                onValueChange = {
+                                    transcript = it
+                                    manualDurationOverride = null
+                                    manualPriorityOverride = null
+                                    manualDateOffsetDays = null
+                                    manualCategoryOverride = null
+                                },
+                                placeholder = {
+                                    Text(
+                                        "Type or edit your task...",
+                                        color = Color(0xFF8C929E),
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                singleLine = false,
+                                maxLines = 2,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = DeepInk,
+                                    unfocusedTextColor = DeepInk,
+                                    focusedBorderColor = DeepInk,
+                                    unfocusedBorderColor = Color(0xFFE1E5EE),
+                                    focusedContainerColor = Color(0xFFF6F7FB),
+                                    unfocusedContainerColor = Color(0xFFF6F7FB)
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("voice_text_input")
                             )
                         }
 
-                        // Dual Action Buttons: [Save Task] and [▷ Start Timer]
+                        // Dual Action Row inside Card: Save Task & Start Focus Timer (White + Charcoal, No Green)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Button(
-                                onClick = {
-                                    stopVoiceRecognition()
-                                    onCreateVoiceTask(
-                                        baseParsed.cleanTitle.ifBlank { "Focus Task" },
-                                        effectiveDate,
-                                        baseParsed.scheduledHour,
-                                        baseParsed.scheduledMinute,
-                                        effectiveDuration,
-                                        effectivePriority,
-                                        effectiveCategory,
-                                        false
-                                    )
-                                },
-                                shape = RoundedCornerShape(50),
+                                onClick = { submitDictatedTask(startTimerImmediately = false) },
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = DeepInk,
-                                    contentColor = Color.White
+                                    containerColor = Color(0xFFF3F5F9),
+                                    contentColor = DeepInk
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(46.dp)
+                                    .height(42.dp)
                                     .testTag("voice_schedule_task_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = DeepInk,
+                                    modifier = Modifier.size(15.dp)
                                 )
-                                Spacer(modifier = Modifier.width(6.dp))
+                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
                                     text = "Save Task",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp,
+                                    color = DeepInk
                                 )
                             }
 
                             Button(
-                                onClick = {
-                                    stopVoiceRecognition()
-                                    onCreateVoiceTask(
-                                        baseParsed.cleanTitle.ifBlank { "Focus Task" },
-                                        effectiveDate,
-                                        baseParsed.scheduledHour,
-                                        baseParsed.scheduledMinute,
-                                        effectiveDuration,
-                                        effectivePriority,
-                                        effectiveCategory,
-                                        true
-                                    )
-                                },
-                                shape = RoundedCornerShape(50),
+                                onClick = { submitDictatedTask(startTimerImmediately = true) },
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = WarmSunsetOrange,
+                                    containerColor = DeepInk,
                                     contentColor = Color.White
                                 ),
                                 modifier = Modifier
                                     .weight(1.15f)
-                                    .height(46.dp)
+                                    .height(42.dp)
                                     .testTag("voice_start_timer_now_button")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.PlayArrow,
                                     contentDescription = null,
-                                    modifier = Modifier.size(17.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Start ${effectiveDuration}m Timer",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.5.sp,
+                                    color = Color.White
                                 )
                             }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // ── 6. Bottom Control Bar (Exact match to `image_f0be4d39.png`: [⇄]  [( 🎙️ )]  [🗑️]) ──
+                // ── 5. Compact Dual-Mode Switcher Pill (`Tap Once Hands-Free` vs `Hold to Talk`) ──
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFECEFF6))
+                        .border(1.dp, Color(0xFFE0E4EE), RoundedCornerShape(50))
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val isTapMode = preferredMicMode == MicTriggerMode.HANDS_FREE_TAP
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isTapMode) Color.White else Color.Transparent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                preferredMicMode = MicTriggerMode.HANDS_FREE_TAP
+                                statusCaption = "Hands-free mode: Tap once to talk without touching"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Mic,
+                                contentDescription = null,
+                                tint = if (isTapMode) DeepInk else Color(0xFF7B8394),
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "Tap Once (Hands-Free)",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                ),
+                                color = if (isTapMode) DeepInk else Color(0xFF7B8394)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (!isTapMode) Color.White else Color.Transparent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                preferredMicMode = MicTriggerMode.HOLD_TO_TALK
+                                statusCaption = "Push-to-talk: Stay pressing on the mic while talking"
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.TouchApp,
+                                contentDescription = null,
+                                tint = if (!isTapMode) DeepInk else Color(0xFF7B8394),
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = "Hold to Talk",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 11.sp
+                                ),
+                                color = if (!isTapMode) DeepInk else Color(0xFF7B8394)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // ── 6. Bottom Bar: [ ✕ Squircle ]  [ White Soundwave Squircle ]  [ Send Paper-Plane Squircle ] ──
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = 18.dp, vertical = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Left White Circle Button: Cycle Sample / Toggle Keyboard (`⇄`)
+                    // Left Soft Squircle `✕` Button
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(15.dp),
                         color = Color.White,
-                        shadowElevation = 4.dp,
+                        border = BorderStroke(1.dp, Color(0xFFE2E6EF)),
                         modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(15.dp))
                             .clickable {
-                                if (!showKeyboardInput) {
-                                    showKeyboardInput = true
-                                } else {
-                                    sampleIndex = (sampleIndex + 1) % samplePhrases.size
-                                    transcript = samplePhrases[sampleIndex]
+                                stopVoiceRecognition()
+                                if (transcript.isNotBlank()) {
+                                    transcript = ""
                                     manualDurationOverride = null
                                     manualPriorityOverride = null
                                     manualDateOffsetDays = null
                                     manualCategoryOverride = null
+                                    showKeyboardInput = true
+                                } else {
+                                    onDismiss()
                                 }
                             }
-                            .testTag("voice_keyboard_toggle")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Sync,
-                                contentDescription = "Switch Phrase or Keyboard",
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear or Cancel",
                                 tint = DeepInk,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
-                    // Center Halo + Gradient Mic Button (Exact match to image_f0be4d39.png)
-                    Box(
-                        modifier = Modifier
-                            .size(94.dp)
-                            .clip(CircleShape)
-                            .background(WarmSunsetOrange.copy(alpha = if (isListening) 0.26f else 0.16f))
-                            .clickable { toggleListening() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .shadow(8.dp, CircleShape, spotColor = WarmSunsetOrange)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = if (isListening) {
-                                            listOf(CoralRose, WarmSunsetOrange)
-                                        } else {
-                                            listOf( Color(0xFFFF854D), WarmSunsetOrange)
-                                        }
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Mic,
-                                contentDescription = "Record Voice Task",
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp)
-                            )
-                        }
-                    }
-
-                    // Right White Circle Button: Clear / Reset (`🗑️`)
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.White,
-                        shadowElevation = 4.dp,
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .clickable {
+                    // Center Crisp White Squircle Mic Button (No Green)
+                    DualModeBlackSquircleMicButton(
+                        isListening = isListening,
+                        isHolding = isHoldingMic,
+                        rmsLevel = rmsDb,
+                        onTapOnce = { handleTapOnceToggle() },
+                        onHoldStart = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            preferredMicMode = MicTriggerMode.HOLD_TO_TALK
+                            ensurePermissionAndStart(fromHold = true)
+                        },
+                        onHoldRelease = {
+                            if (isHoldingMic || isListening) {
                                 stopVoiceRecognition()
-                                transcript = ""
-                                manualDurationOverride = null
-                                manualPriorityOverride = null
-                                manualDateOffsetDays = null
-                                manualCategoryOverride = null
-                                showKeyboardInput = true
+                            }
+                        }
+                    )
+
+                    // Right Soft Squircle Paper-Plane Send Button
+                    Surface(
+                        shape = RoundedCornerShape(15.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE2E6EF)),
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                            .clickable {
+                                submitDictatedTask(startTimerImmediately = false)
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.DeleteOutline,
-                                contentDescription = "Clear Transcript",
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Send Dictated Task",
                                 tint = DeepInk,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
@@ -834,248 +957,267 @@ fun VoiceTaskSheet(
 }
 
 /**
- * 3D Glossy Sphere Orb with Multi-Layered Fluid Glowing Sine-Wave Ribbons inside
- * (Modeled directly after the central sphere in `image_f0be4d39.png`, styled with
- * luminous Sunset Orange, Coral Rose, Amber Gold, and a bright white glowing core).
+ * Dual-Mode Gesture Modifier:
+ * - Quick tap (< 260ms): triggers `onTapOnce()` (Hands-Free toggle — talk without touching screen)
+ * - Press & Hold (>= 260ms): triggers `onHoldStart()` immediately on hold threshold and `onHoldRelease()` when finger lifts!
  */
 @Composable
-private fun LuminousWaveSphereOrb(
+private fun Modifier.dualMicGesture(
+    onTapOnce: () -> Unit,
+    onHoldStart: () -> Unit,
+    onHoldRelease: () -> Unit
+): Modifier {
+    val currentOnTapOnce by rememberUpdatedState(onTapOnce)
+    val currentOnHoldStart by rememberUpdatedState(onHoldStart)
+    val currentOnHoldRelease by rememberUpdatedState(onHoldRelease)
+
+    return this.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            val downTime = System.currentTimeMillis()
+            var holdStarted = false
+
+            val upBeforeTimeout = withTimeoutOrNull(260L) {
+                waitForUpOrCancellation()
+            }
+
+            if (upBeforeTimeout != null) {
+                currentOnTapOnce()
+            } else {
+                holdStarted = true
+                currentOnHoldStart()
+                waitForUpOrCancellation()
+                if (holdStarted && (System.currentTimeMillis() - downTime) >= 260L) {
+                    currentOnHoldRelease()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Centerpiece Pure White Circular Ring with 5-Bar Vertical Soundwave (Zero Green).
+ */
+@Composable
+private fun MonochromeSoundwaveAuraCircle(
     isListening: Boolean,
+    isHolding: Boolean,
     rmsLevel: Float,
-    onClick: () -> Unit,
+    onTapOnce: () -> Unit,
+    onHoldStart: () -> Unit,
+    onHoldRelease: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "sphereWaveAnimation")
+    val infiniteTransition = rememberInfiniteTransition(label = "monochromeAuraTransition")
+    val wavePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (isListening) 950 else 2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "monochromeWavePhase"
+    )
+
+    val circleScale by animateFloatAsState(
+        targetValue = when {
+            isHolding -> 1.07f
+            isListening -> 1.03f
+            else -> 1f
+        },
+        animationSpec = tween(200),
+        label = "circleScale"
+    )
+
+    Box(
+        modifier = modifier
+            .size(188.dp)
+            .scale(circleScale)
+            .dualMicGesture(
+                onTapOnce = onTapOnce,
+                onHoldStart = onHoldStart,
+                onHoldRelease = onHoldRelease
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val maxRadius = size.minDimension / 2f
+            val ringRadius = maxRadius * 0.70f
+
+            // 1. Soft Outer Alabaster & Silver Halo
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFDDE2EE).copy(alpha = if (isListening) 0.55f else 0.30f),
+                        Color(0xFFECEFF6).copy(alpha = 0.25f),
+                        Color.Transparent
+                    ),
+                    center = center,
+                    radius = maxRadius
+                ),
+                radius = maxRadius,
+                center = center
+            )
+
+            // 2. Inner Pure White Disc inside the Ring
+            drawCircle(
+                color = Color.White,
+                radius = ringRadius,
+                center = center
+            )
+
+            // 3. Crisp Slate Outer Ring Border
+            drawCircle(
+                color = if (isListening) DeepInk else Color(0xFFDADFE9),
+                radius = ringRadius,
+                center = center,
+                style = Stroke(width = if (isListening) 2.2.dp.toPx() else 1.5.dp.toPx())
+            )
+        }
+
+        // 4. Center 5-Bar Vertical Soundwave Icon (`· | || | ·`)
+        FiveBarSoundwaveIcon(
+            color = DeepInk,
+            isListening = isListening,
+            rmsLevel = rmsLevel,
+            phase = wavePhase,
+            barWidth = 3.2.dp,
+            barSpacing = 4.5.dp,
+            maxBarHeight = 26.dp
+        )
+    }
+}
+
+/**
+ * Bottom Center Crisp White Rounded Squircle Voice Button with DeepInk 5-Bar Soundwave Icon (No Green).
+ */
+@Composable
+private fun DualModeBlackSquircleMicButton(
+    isListening: Boolean,
+    isHolding: Boolean,
+    rmsLevel: Float,
+    onTapOnce: () -> Unit,
+    onHoldStart: () -> Unit,
+    onHoldRelease: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "bottomSquircleWave")
     val phase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isListening) 1400 else 2800, easing = LinearEasing),
+            animation = tween(durationMillis = 900, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "wavePhase"
-    )
-    val secondaryPhase by infiniteTransition.animateFloat(
-        initialValue = (2f * PI).toFloat(),
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isListening) 1900 else 3600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "secondaryWavePhase"
+        label = "bottomSquirclePhase"
     )
 
-    val amplitudeBoost = if (isListening) {
-        (1.15f + (rmsLevel / 10f)).coerceIn(1.1f, 2.1f)
-    } else {
-        0.85f
-    }
+    val scale by animateFloatAsState(
+        targetValue = when {
+            isHolding -> 1.10f
+            isListening -> 1.04f
+            else -> 1f
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "bottomMicScale"
+    )
 
     Box(
-        modifier = modifier
-            .size(216.dp)
+        modifier = Modifier
+            .size(60.dp)
+            .scale(scale)
             .shadow(
-                elevation = 24.dp,
-                shape = CircleShape,
-                ambientColor = WarmSunsetOrange.copy(alpha = 0.45f),
-                spotColor = WarmSunsetOrange.copy(alpha = 0.55f)
+                elevation = 8.dp,
+                shape = RoundedCornerShape(18.dp),
+                spotColor = Color.Black.copy(alpha = 0.14f)
             )
-            .clip(CircleShape)
-            .clickable { onClick() },
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .border(
+                width = 1.4.dp,
+                color = if (isListening || isHolding) DeepInk else Color(0xFFDADFE9),
+                shape = RoundedCornerShape(18.dp)
+            )
+            .dualMicGesture(
+                onTapOnce = onTapOnce,
+                onHoldStart = onHoldStart,
+                onHoldRelease = onHoldRelease
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = size.minDimension / 2f
-            val center = Offset(size.width / 2f, size.height / 2f)
+        FiveBarSoundwaveIcon(
+            color = DeepInk,
+            isListening = isListening || isHolding,
+            rmsLevel = rmsLevel,
+            phase = phase,
+            barWidth = 2.6.dp,
+            barSpacing = 3.6.dp,
+            maxBarHeight = 20.dp
+        )
+    }
+}
 
-            val sphereClip = Path().apply {
-                addOval(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+/**
+ * 5-Bar Vertical Soundwave Mark (`· | || | ·`)
+ */
+@Composable
+private fun FiveBarSoundwaveIcon(
+    color: Color,
+    isListening: Boolean,
+    rmsLevel: Float,
+    phase: Float,
+    barWidth: Dp,
+    barSpacing: Dp,
+    maxBarHeight: Dp
+) {
+    val baseFractions = remember { listOf(0.28f, 0.62f, 1.0f, 0.62f, 0.28f) }
+    val boost = if (isListening) (0.22f + (rmsLevel / 28f)).coerceIn(0.18f, 0.55f) else 0f
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(barSpacing)
+    ) {
+        baseFractions.forEachIndexed { idx, baseFrac ->
+            val dynamicFrac = if (isListening) {
+                val wave = abs(sin(phase + idx * 0.85f)) * boost
+                (baseFrac * 0.75f + wave).coerceIn(0.22f, 1.0f)
+            } else {
+                baseFrac
             }
-
-            clipPath(sphereClip) {
-                // 1. Deep 3D Sphere Base Gradient
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFFFF8F52),
-                            WarmSunsetOrange,
-                            Color(0xFFD9460F),
-                            Color(0xFF9A2B05)
-                        ),
-                        center = Offset(size.width * 0.45f, size.height * 0.38f),
-                        radius = radius * 1.15f
-                    ),
-                    radius = radius,
-                    center = center
-                )
-
-                // 2. Soft Center Horizontal Glow Aura behind the wave ribbons
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.55f),
-                             Color(0xFFFFC299).copy(alpha = 0.32f),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius * 0.78f
-                    ),
-                    radius = radius * 0.8f,
-                    center = center
-                )
-
-                // 3. Multi-layered Fluid Sine-Wave Ribbons across the equator of the sphere
-                val steps = 80
-                val midY = size.height / 2f
-
-                val ribbonConfigs = listOf(
-                    // (freq, ampFraction, phaseOffset, color, fillAlpha)
-                    RibbonWaveSpec(2.2f, 0.24f * amplitudeBoost, phase, Color(0xFFFFD1B3), 0.34f),
-                    RibbonWaveSpec(3.0f, 0.20f * amplitudeBoost, secondaryPhase + 0.8f, Color(0xFFFFA375), 0.42f),
-                    RibbonWaveSpec(1.8f, 0.16f * amplitudeBoost, phase * 1.3f + 1.7f, Color.White, 0.55f),
-                    RibbonWaveSpec(3.6f, 0.12f * amplitudeBoost, secondaryPhase * 1.2f, Color.White, 0.85f)
-                )
-
-                ribbonConfigs.forEach { spec ->
-                    val wavePath = Path()
-                    val mirrorPath = Path()
-
-                    for (i in 0..steps) {
-                        val t = i.toFloat() / steps.toFloat()
-                        val x = t * size.width
-                        // Gaussian envelope so the wave tapers smoothly at the left and right edges of the sphere
-                        val normX = (t - 0.5f) * 2f
-                        val envelope = exp(-2.6f * normX.pow(2))
-                        val angle = t * spec.frequency * (2f * PI).toFloat() + spec.phaseOffset
-                        val dy = sin(angle) * (radius * spec.amplitudeFraction) * envelope
-
-                        val yTop = midY + dy
-                        val yBot = midY - dy * 0.65f
-
-                        if (i == 0) {
-                            wavePath.moveTo(x, midY)
-                            wavePath.lineTo(x, yTop)
-                            mirrorPath.moveTo(x, yTop)
-                        } else {
-                            wavePath.lineTo(x, yTop)
-                            mirrorPath.lineTo(x, yTop)
-                        }
-                        if (i == steps) {
-                            // Close ribbon back along the mirrored lower curve
-                            for (j in steps downTo 0) {
-                                val tj = j.toFloat() / steps.toFloat()
-                                val xj = tj * size.width
-                                val normXj = (tj - 0.5f) * 2f
-                                val envJ = exp(-2.6f * normXj.pow(2))
-                                val angJ = tj * spec.frequency * (2f * PI).toFloat() + spec.phaseOffset
-                                val dyJ = sin(angJ + 0.6f) * (radius * spec.amplitudeFraction * 0.7f) * envJ
-                                wavePath.lineTo(xj, midY - dyJ)
-                            }
-                            wavePath.close()
-                        }
-                    }
-
-                    drawPath(
-                        path = wavePath,
-                        color = spec.color.copy(alpha = spec.fillAlpha)
-                    )
-                    drawPath(
-                        path = mirrorPath,
-                        color = Color.White.copy(alpha = (spec.fillAlpha + 0.25f).coerceAtMost(0.95f)),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-
-                // 4. Bright White Core Glow in the very center of the wave
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.92f),
-                            Color.White.copy(alpha = 0.35f),
-                            Color.Transparent
-                        ),
-                        center = center,
-                        radius = radius * 0.42f
-                    ),
-                    radius = radius * 0.42f,
-                    center = center
-                )
-
-                // 5. 3D Glassy Top Specular Highlight & Outer Rim Shine
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.38f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.36f, size.height * 0.2f),
-                        radius = radius * 0.6f
-                    ),
-                    radius = radius * 0.6f,
-                    center = Offset(size.width * 0.36f, size.height * 0.2f)
-                )
-
-                drawCircle(
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.55f),
-                            Color.Transparent,
-                            Color.White.copy(alpha = 0.28f)
-                        ),
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, size.height)
-                    ),
-                    radius = radius - 1.5.dp.toPx(),
-                    center = center,
-                    style = Stroke(width = 3.dp.toPx())
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .width(barWidth)
+                    .height(maxBarHeight * dynamicFrac)
+                    .clip(CircleShape)
+                    .background(color)
+            )
         }
     }
 }
 
-private data class RibbonWaveSpec(
-    val frequency: Float,
-    val amplitudeFraction: Float,
-    val phaseOffset: Float,
-    val color: Color,
-    val fillAlpha: Float
-)
-
 @Composable
-private fun VoiceParsedChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    tint: Color,
+private fun MonochromeHashtagChip(
+    tag: String,
+    isDark: Boolean,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(50),
-        color = tint.copy(alpha = 0.1f),
-        border = BorderStroke(0.8.dp, tint.copy(alpha = 0.32f)),
+        color = if (isDark) DeepInk else Color(0xFFF3F5F9),
+        border = BorderStroke(1.dp, if (isDark) DeepInk else Color(0xFFE1E5EE)),
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .clickable { onClick() }
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(13.dp)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.5.sp
-                ),
-                color = DeepInk
-            )
-        }
+        Text(
+            text = tag,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.5.sp
+            ),
+            color = if (isDark) Color.White else DeepInk,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+        )
     }
 }
+

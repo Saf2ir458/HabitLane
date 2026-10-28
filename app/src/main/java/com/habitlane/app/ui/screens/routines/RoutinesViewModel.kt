@@ -197,7 +197,8 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
         category: String,
         colorHex: String,
         iconName: String,
-        targetDays: String
+        targetDays: String,
+        steps: List<Pair<String, Int>> = emptyList()
     ) {
         if (title.isBlank()) return
         viewModelScope.launch {
@@ -211,15 +212,23 @@ class RoutinesViewModel(application: Application) : AndroidViewModel(application
                 )
             )
 
-            db.routineStepDao().insertStep(
-                RoutineStep(
-                    routineId = newRoutineId,
-                    title = "Start $title",
-                    durationMinutes = 5,
-                    isCompleted = false,
-                    orderIndex = 0
+            val finalSteps = if (steps.isNotEmpty()) {
+                steps
+            } else {
+                listOf("Start $title" to 5)
+            }
+
+            finalSteps.forEachIndexed { idx, (stepTitle, durationMins) ->
+                db.routineStepDao().insertStep(
+                    RoutineStep(
+                        routineId = newRoutineId,
+                        title = stepTitle,
+                        durationMinutes = durationMins,
+                        isCompleted = false,
+                        orderIndex = idx
+                    )
                 )
-            )
+            }
         }
     }
 

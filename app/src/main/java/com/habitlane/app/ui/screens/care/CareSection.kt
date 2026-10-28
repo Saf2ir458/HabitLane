@@ -877,7 +877,7 @@ fun AddMedicationSheet(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(26.dp))
         }
     }
 }

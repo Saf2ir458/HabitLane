@@ -1,7 +1,11 @@
 package com.habitlane.app.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -31,28 +35,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.habitlane.app.ui.theme.ElectricIndigo
-import com.habitlane.app.ui.theme.HabitLaneTheme
-import com.habitlane.app.ui.theme.SoftButterPill
-import com.habitlane.app.ui.theme.SoftButterText
-import com.habitlane.app.ui.theme.SoftLavenderAccent
-import com.habitlane.app.ui.theme.SoftLavenderPill
+import com.habitlane.app.ui.theme.AccentAmber
+import com.habitlane.app.ui.theme.AccentMint
+import com.habitlane.app.ui.theme.SlateBorder
+import com.habitlane.app.ui.theme.SlateCard
+import com.habitlane.app.ui.theme.SlatePill
 import com.habitlane.app.ui.theme.SoftMintPill
 import com.habitlane.app.ui.theme.SoftMintText
-import com.habitlane.app.ui.theme.SoftPeachAccent
-import com.habitlane.app.ui.theme.SoftPeachLight
+import com.habitlane.app.ui.theme.SoftOffWhite
+import com.habitlane.app.ui.theme.SoftWhitePill
 import com.habitlane.app.ui.theme.TextMutedSlate
-import com.habitlane.app.ui.theme.VividEmerald
 
 @Immutable
 data class RoutineItemData(
@@ -74,7 +78,8 @@ data class RoutineItemData(
 )
 
 /**
- * Clean White Rounded Routine Card (Reference Photo 2 & 4).
+ * Editorial Multi-Tier Routine Card in Softened Light Mode with Top Bordered Pill Tags,
+ * Softened Charcoal Title, Spring-Animated Sage-Mint Progress Bar, and Tactile Run Button.
  */
 @Composable
 fun RoutineCard(
@@ -82,34 +87,43 @@ fun RoutineCard(
     onStepClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val extendedColors = HabitLaneTheme.extendedColors
-
-    val (icon: ImageVector, iconBg, iconTint) = when (routine.iconType.lowercase()) {
-        "morning" -> Triple(Icons.Default.WbSunny, SoftButterPill, SoftButterText)
-        "study" -> Triple(Icons.AutoMirrored.Filled.MenuBook, SoftLavenderPill, SoftLavenderAccent)
-        "workout" -> Triple(Icons.Default.FitnessCenter, SoftPeachLight, SoftPeachAccent)
-        else -> Triple(Icons.Default.NightsStay, SoftLavenderPill, ElectricIndigo)
+    val interactionSource = remember { MutableInteractionSource() }
+    val icon: ImageVector = when (routine.iconType.lowercase()) {
+        "morning" -> Icons.Default.WbSunny
+        "study" -> Icons.AutoMirrored.Filled.MenuBook
+        "workout" -> Icons.Default.FitnessCenter
+        else -> Icons.Default.NightsStay
     }
 
-    val progress = if (routine.totalSteps > 0) {
+    val targetProgress = if (routine.totalSteps > 0) {
         (routine.completedSteps.toFloat() / routine.totalSteps.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress.coerceAtLeast(0.06f),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "routineProgressAnim"
+    )
+
     val isAllCompleted = routine.totalSteps > 0 && routine.completedSteps >= routine.totalSteps
-    val activeAccent = if (isAllCompleted) VividEmerald else ElectricIndigo
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .springPressScale(interactionSource = interactionSource, pressedScale = 0.975f)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = activeAccent)
+                interactionSource = interactionSource,
+                indication = ripple(color = SoftOffWhite)
             ) { onStepClick() },
-        shape = RoundedCornerShape(22.dp),
-        color = extendedColors.surface,
-        border = BorderStroke(0.8.dp, extendedColors.divider)
+        shape = RoundedCornerShape(24.dp),
+        color = SlateCard,
+        border = BorderStroke(1.dp, SlateBorder),
+        shadowElevation = 1.dp
     ) {
         Column(
             modifier = Modifier
@@ -117,6 +131,42 @@ fun RoutineCard(
                 .padding(horizontal = 18.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // 1. Top Metadata Row: Bordered Category & Step Pills on Left | Duration on Right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CompactMetadataPill(
+                        text = routine.category,
+                        containerColor = SlatePill,
+                        contentColor = SoftOffWhite,
+                        borderColor = SlateBorder,
+                        dotColor = if (isAllCompleted) AccentMint else AccentAmber
+                    )
+                    CompactMetadataPill(
+                        text = "${routine.completedSteps}/${routine.totalSteps} steps",
+                        containerColor = Color.Transparent,
+                        contentColor = TextMutedSlate,
+                        borderColor = SlateBorder
+                    )
+                }
+
+                Text(
+                    text = routine.durationText,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextMutedSlate
+                    )
+                )
+            }
+
+            // 2. Middle Row: Squircle Icon + Softened Charcoal Title + Action Button
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -128,38 +178,40 @@ fun RoutineCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(if (isAllCompleted) SoftMintPill else iconBg),
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SlatePill)
+                            .border(1.dp, SlateBorder, RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = routine.title,
-                            tint = if (isAllCompleted) SoftMintText else iconTint,
-                            modifier = Modifier.size(20.dp)
+                            tint = if (isAllCompleted) AccentMint else SoftOffWhite,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(14.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = routine.title,
                             style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 16.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = (-0.25).sp
                             ),
-                            color = extendedColors.textPrimary,
+                            color = SoftOffWhite,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${routine.category} • ${routine.completedSteps}/${routine.totalSteps} steps • ${routine.durationText}",
+                            text = if (isAllCompleted) "All steps completed today" else "Tap to run step-by-step flow",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.sp,
-                                color = TextMutedSlate
+                                color = if (isAllCompleted) SoftMintText else TextMutedSlate
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -167,32 +219,45 @@ fun RoutineCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(if (isAllCompleted) SoftMintPill else extendedColors.pillBackground),
-                    contentAlignment = Alignment.Center
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (isAllCompleted) SoftMintPill else SoftWhitePill,
+                    border = if (isAllCompleted) BorderStroke(1.dp, AccentMint.copy(alpha = 0.35f)) else null
                 ) {
-                    Icon(
-                        imageVector = if (isAllCompleted) Icons.Default.CheckCircle else Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = "Open Routine",
-                        tint = if (isAllCompleted) SoftMintText else extendedColors.textPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = if (isAllCompleted) "Done" else "Run",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.5.sp
+                            ),
+                            color = if (isAllCompleted) SoftMintText else Color.White
+                        )
+                        Icon(
+                            imageVector = if (isAllCompleted) Icons.Default.CheckCircle else Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = "Open Routine",
+                            tint = if (isAllCompleted) SoftMintText else Color.White,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
                 }
             }
 
+            // 3. Slim Progress Bar with Sage-Mint fill on soft Alabaster track
             LinearProgressIndicator(
-                progress = { progress.coerceAtLeast(0.04f) },
+                progress = { animatedProgress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(5.dp)
                     .clip(CircleShape),
-                color = activeAccent,
-                trackColor = extendedColors.pillBackground,
+                color = if (isAllCompleted || targetProgress > 0f) AccentMint else Color(0xFFD0D5E0),
+                trackColor = Color(0xFFECEEF4),
                 strokeCap = StrokeCap.Round
             )
         }

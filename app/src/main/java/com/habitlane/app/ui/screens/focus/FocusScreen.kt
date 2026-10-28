@@ -438,16 +438,16 @@ fun FocusScreen(
                                     )
                                 }
 
-                                // Deep Charcoal Inner Core (#18181B) with Warm Bottom Sunrise Glow (exact match to image_82809af6.png)
+                                // Deep Charcoal Inner Core (#14171E) with Subtle Bottom Glow
                                 drawCircle(
-                                    color = DeepInk,
+                                    color = Color(0xFF14171E),
                                     radius = innerCoreRadius,
                                     center = center
                                 )
                                 drawCircle(
                                     brush = Brush.radialGradient(
                                         colors = listOf(
-                                            animatedAccentColor.copy(alpha = 0.55f),
+                                            animatedAccentColor.copy(alpha = 0.45f),
                                             Color.Transparent
                                         ),
                                         center = Offset(center.x, center.y + innerCoreRadius * 0.78f),
@@ -469,7 +469,7 @@ fun FocusScreen(
                                         fontSize = 36.sp,
                                         letterSpacing = (-1).sp
                                     ),
-                                    color = Color.White
+                                    color = Color(0xFFECEDF2)
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
@@ -478,7 +478,7 @@ fun FocusScreen(
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.sp
                                     ),
-                                    color = Color.White.copy(alpha = 0.78f)
+                                    color = Color(0xFF98A0B0)
                                 )
                             }
                         }
@@ -512,8 +512,8 @@ fun FocusScreen(
                                 onClick = { viewModel.toggleStartPause() },
                                 shape = CircleShape,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = DeepInk,
-                                    contentColor = Color.White
+                                    containerColor = Color(0xFFE6E8EF),
+                                    contentColor = Color(0xFF14171E)
                                 ),
                                 modifier = Modifier
                                     .size(64.dp)
@@ -523,7 +523,7 @@ fun FocusScreen(
                                 Icon(
                                     imageVector = if (uiState.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = if (uiState.isRunning) "Pause" else "Start",
-                                    tint = Color.White,
+                                    tint = Color(0xFF14171E),
                                     modifier = Modifier.size(30.dp)
                                 )
                             }
@@ -632,13 +632,13 @@ fun FocusScreen(
                                 )
                             }
 
-                            // Vertical Amber-Orange Liquid Fill Column (Exact match to right side of timer in Video 00:00)
+                            // Vertical Liquid Fill Column
                             Box(
                                 modifier = Modifier
                                     .width(34.dp)
                                     .height(94.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0xFFFFF3D6)),
+                                    .background(Color(0xFF282D39)),
                                 contentAlignment = Alignment.BottomCenter
                             ) {
                                 val fillFraction = if (uiState.isRunning) {
@@ -731,12 +731,13 @@ fun FocusScreen(
                                 color = TextMutedSlate
                             )
 
-                            // Secondary Task Preview Block (Soft Lavender-Slate)
+                            // Secondary Task Preview Block (Deep Slate)
                             val secondaryTask = uiState.activeTasks.firstOrNull { it.id != uiState.linkedTask?.id }
                             if (secondaryTask != null) {
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFFEDE9FE),
+                                    color = Color(0xFF252A36),
+                                    border = BorderStroke(1.dp, Color(0xFF2C323F)),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(14.dp))
@@ -755,7 +756,7 @@ fun FocusScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 12.5.sp
                                             ),
-                                            color = Color(0xFF312E81),
+                                            color = extendedColors.textPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -766,7 +767,7 @@ fun FocusScreen(
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 10.5.sp
                                             ),
-                                            color = Color(0xFF4F46E5)
+                                            color = WarmSunsetOrange
                                         )
                                     }
                                 }
@@ -780,7 +781,7 @@ fun FocusScreen(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(
                                         Brush.verticalGradient(
-                                            colors = listOf(Color(0xFFFFB020), WarmSunsetOrange)
+                                            colors = listOf(Color(0xFF2B2E36), WarmSunsetOrange)
                                         )
                                     )
                                     .clickable { viewModel.toggleStartPause() }
@@ -1130,7 +1131,7 @@ fun FocusScreen(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .clip(CircleShape)
-                                        .background(if (isLinked && uiState.isRunning) WarmSunsetOrange else DeepInk)
+                                        .background(if (isLinked && uiState.isRunning) WarmSunsetOrange else Color(0xFF282D39))
                                         .clickable {
                                             if (isLinked && uiState.isRunning) {
                                                 viewModel.pause()
@@ -1143,7 +1144,7 @@ fun FocusScreen(
                                     Icon(
                                         imageVector = if (isLinked && uiState.isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
                                         contentDescription = "Focus on Task",
-                                        tint = Color.White,
+                                        tint = if (isLinked && uiState.isRunning) Color(0xFF14171E) else extendedColors.textPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -1333,7 +1334,7 @@ private fun TimerSettingsSheet(
                             .fillMaxWidth()
                             .height(22.dp)
                             .clip(CircleShape)
-                            .background(DeepInk)
+                            .background(Color(0xFF14171E))
                     ) {
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val step = 10.dp.toPx()
@@ -1397,7 +1398,7 @@ private fun TimerSettingsSheet(
                                 text = "${mins}m",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isSelected) Color.White else extendedColors.textPrimary,
+                                color = if (isSelected) Color(0xFF14171E) else extendedColors.textPrimary,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
@@ -1466,7 +1467,7 @@ private fun TimerSettingsSheet(
                                     text = "${mins}m",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.White else extendedColors.textPrimary,
+                                    color = if (isSelected) Color(0xFF14171E) else extendedColors.textPrimary,
                                     fontSize = 12.sp
                                 )
                             }
@@ -1492,10 +1493,10 @@ private fun TimerSettingsSheet(
                         val isSelected = selectedLongBreak == mins
                         Surface(
                             shape = CircleShape,
-                            color = if (isSelected) DeepInk else extendedColors.pillBackground,
+                            color = if (isSelected) Color(0xFFE6E8EF) else extendedColors.pillBackground,
                             border = BorderStroke(
                                 0.8.dp,
-                                if (isSelected) DeepInk else extendedColors.divider
+                                if (isSelected) Color(0xFFE6E8EF) else extendedColors.divider
                             ),
                             modifier = Modifier
                                 .weight(1f)
@@ -1510,7 +1511,7 @@ private fun TimerSettingsSheet(
                                     text = "${mins}m",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) Color.White else extendedColors.textPrimary,
+                                    color = if (isSelected) Color(0xFF14171E) else extendedColors.textPrimary,
                                     fontSize = 12.sp
                                 )
                             }
@@ -1627,7 +1628,7 @@ private fun TimerSettingsSheet(
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = WarmSunsetOrange,
-                    contentColor = Color.White
+                    contentColor = Color(0xFF14171E)
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1637,7 +1638,8 @@ private fun TimerSettingsSheet(
                 Text(
                     text = "Save Timer Intervals",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF14171E)
                 )
             }
 

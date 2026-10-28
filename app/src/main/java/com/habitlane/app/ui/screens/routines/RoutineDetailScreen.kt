@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -81,12 +84,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitlane.app.data.local.entity.RoutineStep
 import com.habitlane.app.ui.components.GoogleTasksCheckbox
-import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.SectionHeaderStyle
 import com.habitlane.app.ui.theme.SoftCrimson
 import com.habitlane.app.ui.theme.TextMutedSlate
 import com.habitlane.app.ui.theme.VividEmerald
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 import com.habitlane.app.ui.util.SoundManager
 
 @Composable
@@ -171,6 +174,7 @@ fun RoutineDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .statusBarsPadding()
                         .padding(horizontal = 8.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -190,13 +194,13 @@ fun RoutineDetailScreen(
                             Text(
                                 text = routineTitle.ifBlank { uiState.routineTitle },
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = extendedColors.textPrimary
                             )
                             Text(
                                 text = if (uiState.livePlayer.isActive) "Live Guided Player Active" else "Routine Steps & Flow",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (uiState.livePlayer.isActive) ElectricIndigo else extendedColors.textSecondary,
+                                color = if (uiState.livePlayer.isActive) WarmSunsetOrange else extendedColors.textSecondary,
                                 fontSize = 11.sp
                             )
                         }
@@ -229,18 +233,20 @@ fun RoutineDetailScreen(
             if (!uiState.livePlayer.isActive) {
                 Surface(
                     color = extendedColors.surface,
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-                    border = BorderStroke(0.5.dp, extendedColors.divider),
-                    tonalElevation = 4.dp
+                    shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                    border = BorderStroke(0.8.dp, extendedColors.divider),
+                    shadowElevation = 8.dp
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .imePadding()
+                            .navigationBarsPadding()
+                            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 26.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = "Add a new step",
+                            text = "ADD A NEW STEP",
                             style = SectionHeaderStyle
                         )
 
@@ -261,11 +267,11 @@ fun RoutineDetailScreen(
                                 },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedTextColor = extendedColors.textPrimary,
                                     unfocusedTextColor = extendedColors.textPrimary,
-                                    focusedBorderColor = ElectricIndigo,
+                                    focusedBorderColor = WarmSunsetOrange,
                                     unfocusedBorderColor = extendedColors.divider,
                                     focusedContainerColor = extendedColors.pillBackground,
                                     unfocusedContainerColor = extendedColors.pillBackground
@@ -280,17 +286,17 @@ fun RoutineDetailScreen(
                                     }
                                 },
                                 enabled = newStepTitle.isNotBlank(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = ElectricIndigo,
+                                    containerColor = WarmSunsetOrange,
                                     contentColor = Color.White,
                                     disabledContainerColor = extendedColors.pillBackground
                                 ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
                             ) {
                                 Icon(Icons.Default.Add, contentDescription = "Add Step", tint = Color.White)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Add", fontWeight = FontWeight.SemiBold, color = Color.White)
+                                Text("Add", fontWeight = FontWeight.Bold, color = Color.White)
                             }
                         }
 
@@ -308,20 +314,22 @@ fun RoutineDetailScreen(
                             durationOptions.forEach { duration ->
                                 val isSelected = selectedDuration == duration
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground,
                                     border = BorderStroke(
-                                        0.5.dp,
-                                        if (isSelected) ElectricIndigo else extendedColors.divider
+                                        0.8.dp,
+                                        if (isSelected) WarmSunsetOrange else extendedColors.divider
                                     ),
-                                    modifier = Modifier.clickable { selectedDuration = duration }
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { selectedDuration = duration }
                                 ) {
                                     Text(
                                         text = "${duration}m",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSelected) Color.White else extendedColors.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
                             }
@@ -438,9 +446,9 @@ fun RoutineDetailScreen(
                             progress = { animatedProgress },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(4.dp)
-                                .clip(RoundedCornerShape(2.dp)),
-                            color = ElectricIndigo,
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(50)),
+                            color = WarmSunsetOrange,
                             trackColor = extendedColors.pillBackground,
                             strokeCap = StrokeCap.Round
                         )
@@ -458,10 +466,10 @@ fun RoutineDetailScreen(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(46.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                    .height(50.dp),
+                                shape = RoundedCornerShape(50),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = ElectricIndigo,
+                                    containerColor = WarmSunsetOrange,
                                     contentColor = Color.White
                                 )
                             ) {
@@ -473,8 +481,8 @@ fun RoutineDetailScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Start Guided Live Routine (+40 XP)",
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.5.sp
                                 )
                             }
                         }
@@ -570,7 +578,7 @@ private fun LiveRoutinePlayerCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = extendedColors.surface,
-        border = BorderStroke(1.dp, ElectricIndigo.copy(alpha = 0.6f))
+        border = BorderStroke(1.dp, WarmSunsetOrange.copy(alpha = 0.6f))
     ) {
         Column(
             modifier = Modifier
@@ -587,13 +595,13 @@ private fun LiveRoutinePlayerCard(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = ElectricIndigo.copy(alpha = 0.15f)
+                    color = WarmSunsetOrange.copy(alpha = 0.15f)
                 ) {
                     Text(
                         text = "LIVE STEP $stepNumber OF $totalSteps",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = ElectricIndigo,
+                        color = WarmSunsetOrange,
                         fontSize = 10.sp,
                         letterSpacing = 0.8.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -638,7 +646,7 @@ private fun LiveRoutinePlayerCard(
                         style = Stroke(width = strokePx)
                     )
                     drawArc(
-                        color = ElectricIndigo,
+                        color = WarmSunsetOrange,
                         startAngle = -90f,
                         sweepAngle = 360f * animatedRing.coerceIn(0.02f, 1f),
                         useCenter = false,
@@ -771,7 +779,7 @@ private fun RoutineStepItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isHighlighted) ElectricIndigo.copy(alpha = 0.08f) else Color.Transparent)
+            .background(if (isHighlighted) WarmSunsetOrange.copy(alpha = 0.08f) else Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = ripple(color = VividEmerald)
@@ -799,7 +807,7 @@ private fun RoutineStepItem(
                     ),
                     color = when {
                         step.isCompleted -> extendedColors.textSecondary
-                        isHighlighted -> ElectricIndigo
+                        isHighlighted -> WarmSunsetOrange
                         else -> extendedColors.textPrimary
                     },
                     textDecoration = if (step.isCompleted) TextDecoration.LineThrough else TextDecoration.None
@@ -808,12 +816,12 @@ private fun RoutineStepItem(
 
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = if (isHighlighted) ElectricIndigo.copy(alpha = 0.16f) else extendedColors.pillBackground
+                color = if (isHighlighted) WarmSunsetOrange.copy(alpha = 0.16f) else extendedColors.pillBackground
             ) {
                 Text(
                     text = "${step.durationMinutes}m",
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isHighlighted) ElectricIndigo else extendedColors.textSecondary,
+                    color = if (isHighlighted) WarmSunsetOrange else extendedColors.textSecondary,
                     fontWeight = FontWeight.Medium,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)

@@ -56,8 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 import kotlinx.coroutines.delay
 
 /**
@@ -113,9 +113,10 @@ fun GoogleQuickAddSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 6.dp)
+                .padding(horizontal = 20.dp, vertical = 8.dp)
                 .imePadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Full-width Soft Input Field (Google Tasks Style - Zero-Friction Scribble)
@@ -131,7 +132,7 @@ fun GoogleQuickAddSheet(
                     fontWeight = FontWeight.Normal,
                     lineHeight = 24.sp
                 ),
-                cursorBrush = SolidColor(ElectricIndigo),
+                cursorBrush = SolidColor(WarmSunsetOrange),
                 singleLine = true,
                 maxLines = 1,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -206,10 +207,10 @@ fun GoogleQuickAddSheet(
                     fontSize = 12.sp
                 )
 
-                // Clean Circular Indigo Save Button
+                // Clean Circular Sunset-Orange Save Button
                 val isEnabled = title.isNotBlank()
                 val saveBgColor by animateColorAsState(
-                    targetValue = if (isEnabled) ElectricIndigo else extendedColors.pillBackground,
+                    targetValue = if (isEnabled) WarmSunsetOrange else extendedColors.pillBackground,
                     animationSpec = tween(durationMillis = 150),
                     label = "saveBtnBg"
                 )
@@ -221,13 +222,13 @@ fun GoogleQuickAddSheet(
 
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .background(saveBgColor)
                         .clickable(
                             enabled = isEnabled,
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(bounded = false, radius = 22.dp, color = Color.White)
+                            indication = ripple(bounded = false, radius = 24.dp, color = Color.White)
                         ) {
                             keyboardController?.hide()
                             focusManager.clearFocus()
@@ -242,7 +243,7 @@ fun GoogleQuickAddSheet(
                         imageVector = Icons.Default.Check,
                         contentDescription = "Save Task",
                         tint = iconColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
@@ -258,25 +259,25 @@ private fun GooglePillChip(
     onClick: () -> Unit
 ) {
     val extendedColors = HabitLaneTheme.extendedColors
-    val chipBg = if (isSelected) ElectricIndigo.copy(alpha = 0.16f) else extendedColors.pillBackground
-    val textColor = if (isSelected) ElectricIndigo else extendedColors.textSecondary
+    val chipBg = if (isSelected) WarmSunsetOrange.copy(alpha = 0.16f) else extendedColors.pillBackground
+    val textColor = if (isSelected) WarmSunsetOrange else extendedColors.textSecondary
 
     Surface(
         shape = CircleShape,
         color = chipBg,
         border = BorderStroke(
-            0.5.dp,
-            if (isSelected) ElectricIndigo.copy(alpha = 0.4f) else extendedColors.divider
+            0.8.dp,
+            if (isSelected) WarmSunsetOrange.copy(alpha = 0.45f) else extendedColors.divider
         ),
         modifier = Modifier
             .clip(CircleShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(color = ElectricIndigo)
+                indication = ripple(color = WarmSunsetOrange)
             ) { onClick() }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -289,9 +290,9 @@ private fun GooglePillChip(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = textColor,
-                fontSize = 11.sp
+                fontSize = 11.5.sp
             )
         }
     }

@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.habitlane.app.ui.components.ObsidianBentoStatCard
+import com.habitlane.app.ui.components.ObsidianTopStageBox
 import com.habitlane.app.ui.theme.DeepInk
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.RoyalBlueAccent
@@ -88,121 +90,90 @@ fun InsightsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = Color.Transparent
+        containerColor = Color(0xFFF6F7FA)
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(top = 18.dp, bottom = 116.dp),
+                .background(Color(0xFFF6F7FA))
+                .padding(bottom = innerPadding.calculateBottomPadding()),
+            contentPadding = PaddingValues(bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // ── Header (Reference Image 1 bottom-right "Status" screen) ──────
+            // ── 1. Light Alabaster Top Stage with 2x2 Bento Cards ──────
             item(key = "insights_header") {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ObsidianTopStageBox(
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Status & Insights",
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 28.sp,
-                            letterSpacing = (-0.8).sp
-                        ),
-                        color = extendedColors.textPrimary
-                    )
-                    Text(
-                        text = "Visualize your focus, streaks & long-term growth",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMutedSlate
-                    )
-                }
-            }
-
-            // ── 1. Two Clean White Stat Cards ("Focus" & "Tasks Done" — Reference Image 1) ──
-            item(key = "clean_white_stat_pair") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(22.dp),
-                        color = extendedColors.surface,
-                        border = BorderStroke(0.8.dp, extendedColors.divider)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 20.dp,
+                                end = 20.dp,
+                                top = 16.dp,
+                                bottom = 22.dp
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                text = "Focus Time",
+                                text = "Analytics & Momentum",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
                                 color = TextMutedSlate
                             )
                             Text(
-                                text = "${focusHours}h ${focusRemMins}m",
+                                text = "Status & Insights",
                                 style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 26.sp
-                                ),
-                                color = extendedColors.textPrimary
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = SoftButterPill
-                            ) {
-                                Text(
-                                    text = "⚡ ${uiState.totalHabitCheckins} habit logs",
-                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = SoftButterText,
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    fontSize = 24.sp,
+                                    letterSpacing = (-0.5).sp
+                                ),
+                                color = DeepInk
+                            )
+                        }
+
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ObsidianBentoStatCard(
+                                    icon = Icons.Default.Timer,
+                                    label = "Focus Time",
+                                    metricValue = if (focusHours > 0) "${focusHours}h" else "${focusRemMins}",
+                                    metricUnit = if (focusHours > 0) "${focusRemMins}m" else "mins",
+                                    onClick = {},
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ObsidianBentoStatCard(
+                                    icon = Icons.Default.CheckCircle,
+                                    label = "Tasks Done",
+                                    metricValue = "${uiState.totalCompletedTasks}",
+                                    metricUnit = "completed",
+                                    onClick = {},
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(22.dp),
-                        color = extendedColors.surface,
-                        border = BorderStroke(0.8.dp, extendedColors.divider)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Tasks Done",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextMutedSlate
-                            )
-                            Text(
-                                text = "${uiState.totalCompletedTasks}",
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 26.sp
-                                ),
-                                color = extendedColors.textPrimary
-                            )
-                            Surface(
-                                shape = CircleShape,
-                                color = SoftMintPill
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Text(
-                                    text = "★ +${momentum.totalXp} Total XP",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = SoftMintText,
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                ObsidianBentoStatCard(
+                                    icon = Icons.Default.LocalFireDepartment,
+                                    label = "Habit Logs",
+                                    metricValue = "${uiState.totalHabitCheckins}",
+                                    metricUnit = "check-ins",
+                                    onClick = {},
+                                    modifier = Modifier.weight(1f)
+                                )
+                                ObsidianBentoStatCard(
+                                    icon = Icons.Default.Bolt,
+                                    label = "Total XP",
+                                    metricValue = "+${momentum.totalXp}",
+                                    metricUnit = "${momentum.streakDays}d streak",
+                                    onClick = {},
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
@@ -210,15 +181,15 @@ fun InsightsScreen(
                 }
             }
 
-            // ── 2. "Your Focus Journey" Warm Sunset Orange Bar Chart Card (Reference Image 1) ──
+            // ── 2. "Your Focus Journey" Bar Chart Card ──
             item(key = "warm_orange_journey_card") {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp),
                     shape = RoundedCornerShape(26.dp),
-                    color = extendedColors.surface,
-                    border = BorderStroke(0.8.dp, extendedColors.divider)
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFECEEF2))
                 ) {
                     Column(
                         modifier = Modifier.padding(20.dp),

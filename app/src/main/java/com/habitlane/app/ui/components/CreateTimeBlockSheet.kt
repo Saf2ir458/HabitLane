@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
@@ -56,9 +58,9 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.habitlane.app.ui.theme.ElectricIndigo
 import com.habitlane.app.ui.theme.HabitLaneTheme
 import com.habitlane.app.ui.theme.SectionHeaderStyle
+import com.habitlane.app.ui.theme.WarmSunsetOrange
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -69,10 +71,10 @@ data class TimeBlockCategoryOption(
 )
 
 val TIME_BLOCK_CATEGORIES = listOf(
-    TimeBlockCategoryOption("Leisure / Family", "#4F46E5", Icons.Default.Movie),
+    TimeBlockCategoryOption("Study / Work", "#FF6B2B", Icons.Default.Work),
     TimeBlockCategoryOption("Personal", "#38BDF8", Icons.Default.Person),
     TimeBlockCategoryOption("Health / Fitness", "#10B981", Icons.Default.FitnessCenter),
-    TimeBlockCategoryOption("Study / Work", "#F59E0B", Icons.Default.Work)
+    TimeBlockCategoryOption("Leisure / Family", "#F59E0B", Icons.Default.Movie)
 )
 
 private val DURATION_PRESETS = listOf(
@@ -131,9 +133,11 @@ fun CreateTimeBlockSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .imePadding()
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Header
@@ -186,9 +190,9 @@ fun CreateTimeBlockSheet(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = extendedColors.pillBackground,
                     unfocusedContainerColor = extendedColors.pillBackground,
-                    focusedBorderColor = ElectricIndigo,
+                    focusedBorderColor = WarmSunsetOrange,
                     unfocusedBorderColor = extendedColors.divider,
-                    focusedLabelColor = ElectricIndigo,
+                    focusedLabelColor = WarmSunsetOrange,
                     unfocusedLabelColor = extendedColors.textSecondary,
                     focusedTextColor = extendedColors.textPrimary,
                     unfocusedTextColor = extendedColors.textPrimary
@@ -380,21 +384,21 @@ fun CreateTimeBlockSheet(
                         val isSelected = durationMinutes == mins
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(50))
                                 .clickable { durationMinutes = mins },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) ElectricIndigo else extendedColors.pillBackground,
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) WarmSunsetOrange else extendedColors.pillBackground,
                             border = BorderStroke(
-                                0.5.dp,
-                                if (isSelected) ElectricIndigo else extendedColors.divider
+                                0.8.dp,
+                                if (isSelected) WarmSunsetOrange else extendedColors.divider
                             )
                         ) {
                             Text(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (isSelected) Color.White else extendedColors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
                     }
@@ -405,14 +409,16 @@ fun CreateTimeBlockSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = extendedColors.textSecondary)
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.height(52.dp)
+                ) {
+                    Text("Cancel", color = extendedColors.textSecondary, fontWeight = FontWeight.SemiBold)
                 }
-                Spacer(modifier = Modifier.width(10.dp))
                 Button(
                     onClick = {
                         keyboardController?.hide()
@@ -430,22 +436,22 @@ fun CreateTimeBlockSheet(
                     },
                     enabled = title.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ElectricIndigo,
+                        containerColor = WarmSunsetOrange,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.height(44.dp)
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(52.dp)
                 ) {
                     Text(
                         "Save to Timeline",
                         color = Color.White,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
         }
     }
 }

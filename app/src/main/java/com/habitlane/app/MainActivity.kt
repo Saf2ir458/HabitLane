@@ -1,9 +1,11 @@
 package com.habitlane.app
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
@@ -12,6 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.habitlane.app.data.local.DatabaseSeeder
 import com.habitlane.app.data.local.HabitLaneDatabase
 import com.habitlane.app.data.local.UserPreferencesManager
@@ -28,9 +33,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private fun hideSystemNavigationBar() {
+        val windowInsetsController = WindowCompat.getInsetsController(window, window.decorView)
+        windowInsetsController.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        windowInsetsController.hide(WindowInsetsCompat.Type.navigationBars())
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            hideSystemNavigationBar()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         enableEdgeToEdge()
+        hideSystemNavigationBar()
 
         val prefsManager = UserPreferencesManager.getInstance(applicationContext)
         prefsManager.evaluateDailyStreakAndShields()
@@ -90,48 +112,80 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val rootScreenState = when {
+                !hasCompletedOnboarding -> 0
+                !hasCompletedPersonalizationSetup || savedUserName.isBlank() -> 1
+                else -> 2
+            }
+
             HabitLaneTheme(darkTheme = false) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = HabitLaneTheme.extendedColors.canvas
                 ) {
-                    if (!hasCompletedOnboarding) {
-                        OnboardingScreen(
-                            initialUserName = savedUserName,
-                            initialEmail = savedUserEmail,
-                            onCompleteSetupWizard = { finalName, archetype, focusDurationMins, dailyGoal, wakeUp, includeTemplates, initialMedicines ->
-                                persistSetupAndMedicines(
-                                    finalName = finalName,
-                                    archetype = archetype,
-                                    focusDurationMins = focusDurationMins,
-                                    dailyGoal = dailyGoal,
-                                    wakeUp = wakeUp,
-                                    includeRoutineTemplates = includeTemplates,
-                                    initialMedicines = initialMedicines
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = rootScreenState,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(
+                                animationSpec = androidx.compose.animation.core.tween(240)
+                            ) + androidx.compose.animation.scaleIn(
+                                initialScale = 0.96f,
+                                animationSpec = androidx.compose.animation.core.spring(
+                                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                                    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow
                                 )
-                            },
-                            onCompleteOnboarding = { firstName, _ ->
-                                prefs.completeOnboarding(firstName)
-                            }
-                        )
-                    } else if (!hasCompletedPersonalizationSetup || savedUserName.isBlank()) {
-                        // Ensure Personalization & Medicine Setup always runs BEFORE using the app itself!
-                        PostSignInSetupWizard(
-                            initialName = savedUserName,
-                            onCompleteSetup = { finalName, archetype, focusDurationMins, dailyGoal, wakeUp, includeTemplates, initialMedicines ->
-                                persistSetupAndMedicines(
-                                    finalName = finalName,
-                                    archetype = archetype,
-                                    focusDurationMins = focusDurationMins,
-                                    dailyGoal = dailyGoal,
-                                    wakeUp = wakeUp,
-                                    includeRoutineTemplates = includeTemplates,
-                                    initialMedicines = initialMedicines
+                            ))
+                                .togetherWith(
+                                    androidx.compose.animation.fadeOut(
+                                        animationSpec = androidx.compose.animation.core.tween(160)
+                                    )
+                                )
+                        },
+                        label = "rootScreenTransition"
+                    ) { stage ->
+                        when (stage) {
+                            0 -> {
+                                OnboardingScreen(
+                                    initialUserName = savedUserName,
+                                    initialEmail = savedUserEmail,
+                                    onCompleteSetupWizard = { finalName, archetype, focusDurationMins, dailyGoal, wakeUp, includeTemplates, initialMedicines ->
+                                        persistSetupAndMedicines(
+                                            finalName = finalName,
+                                            archetype = archetype,
+                                            focusDurationMins = focusDurationMins,
+                                            dailyGoal = dailyGoal,
+                                            wakeUp = wakeUp,
+                                            includeRoutineTemplates = includeTemplates,
+                                            initialMedicines = initialMedicines
+                                        )
+                                    },
+                                    onCompleteOnboarding = { firstName, _ ->
+                                        prefs.completeOnboarding(firstName)
+                                    }
                                 )
                             }
-                        )
-                    } else {
-                        HabitLaneApp()
+
+                            1 -> {
+                                PostSignInSetupWizard(
+                                    initialName = savedUserName,
+                                    onCompleteSetup = { finalName, archetype, focusDurationMins, dailyGoal, wakeUp, includeTemplates, initialMedicines ->
+                                        persistSetupAndMedicines(
+                                            finalName = finalName,
+                                            archetype = archetype,
+                                            focusDurationMins = focusDurationMins,
+                                            dailyGoal = dailyGoal,
+                                            wakeUp = wakeUp,
+                                            includeRoutineTemplates = includeTemplates,
+                                            initialMedicines = initialMedicines
+                                        )
+                                    }
+                                )
+                            }
+
+                            else -> {
+                                HabitLaneApp()
+                            }
+                        }
                     }
                 }
             }

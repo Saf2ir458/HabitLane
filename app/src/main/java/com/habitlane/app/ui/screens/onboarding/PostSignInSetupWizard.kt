@@ -268,8 +268,8 @@ fun PostSignInSetupWizard(
             .drawWithCache {
                 val topWarmAura = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFFFF4EC).copy(alpha = 0.7f),
-                        Color(0xFFFFFAF6).copy(alpha = 0.3f),
+                        Color(0xFFECEEF2).copy(alpha = 0.7f),
+                        Color(0xFFF5F6F8).copy(alpha = 0.3f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.5f, 0f),
@@ -336,7 +336,7 @@ fun PostSignInSetupWizard(
                             .clip(RoundedCornerShape(50))
                             .background(
                                 Brush.horizontalGradient(
-                                    colors = listOf(WarmSunsetOrange, Color(0xFFFF9B42))
+                                    colors = listOf(WarmSunsetOrange, Color(0xFF4B505A))
                                 )
                             )
                     )
@@ -495,7 +495,7 @@ fun PostSignInSetupWizard(
                                                 color = if (nameError) {
                                                     Color(0xFFFEE2E2)
                                                 } else {
-                                                    Color(0xFFFFF3E2)
+                                                    Color(0xFFECEEF2)
                                                 },
                                                 shape = RoundedCornerShape(50)
                                             )
@@ -506,7 +506,7 @@ fun PostSignInSetupWizard(
                                             color = Color.White,
                                             border = BorderStroke(
                                                 width = 1.5.dp,
-                                                color = if (nameError) Color(0xFFEF4444) else Color(0xFFFF8C3B)
+                                                color = if (nameError) Color(0xFFEF4444) else DeepInk
                                             ),
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
@@ -878,7 +878,7 @@ fun PostSignInSetupWizard(
                                                 val alreadyAdded = addedMedicines.any { it.name.equals(preset.name, ignoreCase = true) }
                                                 Surface(
                                                     shape = RoundedCornerShape(50),
-                                                    color = if (alreadyAdded) Color(0xFFFFF4EC) else Color.White,
+                                                    color = if (alreadyAdded) Color(0xFFEDEFF3) else Color.White,
                                                     border = BorderStroke(
                                                         1.dp,
                                                         if (alreadyAdded) WarmSunsetOrange else Color(0xFFECEEF3)
@@ -979,7 +979,7 @@ fun PostSignInSetupWizard(
 
                                                     Surface(
                                                         shape = RoundedCornerShape(50),
-                                                        color = Color(0xFFFFF5EE),
+                                                        color = Color(0xFFF1F2F5),
                                                         border = BorderStroke(1.dp, WarmSunsetOrange.copy(alpha = 0.5f)),
                                                         modifier = Modifier
                                                             .weight(1.2f)
@@ -1075,7 +1075,7 @@ fun PostSignInSetupWizard(
                                             addedMedicines.forEach { med ->
                                                 Surface(
                                                     shape = RoundedCornerShape(18.dp),
-                                                    color = Color(0xFFFFF4EC),
+                                                    color = Color(0xFFF1F2F5),
                                                     border = BorderStroke(1.dp, WarmSunsetOrange.copy(alpha = 0.5f)),
                                                     modifier = Modifier.fillMaxWidth()
                                                 ) {
@@ -1177,7 +1177,7 @@ fun PostSignInSetupWizard(
                                         val isSelected = goal.id in selectedGoalIds
                                         Surface(
                                             shape = RoundedCornerShape(22.dp),
-                                            color = if (isSelected) Color(0xFFFFF8F3) else Color.White,
+                                            color = if (isSelected) Color(0xFFF3F4F7) else Color.White,
                                             border = BorderStroke(
                                                 width = if (isSelected) 1.5.dp else 1.dp,
                                                 color = if (isSelected) WarmSunsetOrange else Color(0xFFECEEF3)
@@ -1268,7 +1268,7 @@ fun PostSignInSetupWizard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = 6.dp)
+                    .padding(top = 10.dp, bottom = 22.dp)
             ) {
                 Button(
                     onClick = {

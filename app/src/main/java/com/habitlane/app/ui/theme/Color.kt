@@ -4,57 +4,61 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// ── Cohesive Pearl-Alabaster + Deep Obsidian + Warm Sunset Orange Skin ───────
-val CanvasLight = Color(0xFFF5F6F8)          // Silky pearl-alabaster canvas (Reference image_0e471811 & image_5cf6dd36)
+// ── Softened Light Mode Palette with a Subtle Pinch of Accent Color ──────────
+val CanvasLight = Color(0xFFF6F7FA)          // Soft cloud-alabaster background (easy on the eyes)
 val SurfacePureLight = Color(0xFFFFFFFF)     // Crisp pure white elevated cards
-val DividerLight = Color(0xFFECEEF3)         // Refined architectural card hairline border
-val PillLight = Color(0xFFF2F4F7)            // Soft tactile neutral pill & nested container surface
+val DividerLight = Color(0xFFEAECF0)         // Delicate softened hairline border
+val PillLight = Color(0xFFF3F4F7)            // Soft nested container surface
 
-// ── Primary Brand & Menu Accent: Warm Sunset Orange & Amber Gold ─────────────
-val WarmSunsetOrange = Color(0xFFFF6B2B)
-val WarmOrangeLight = Color(0xFFFFF1E8)
-val WarmOrangeMid = Color(0xFFFF9A5C)
-val DeepInk = Color(0xFF121418)              // Deep obsidian charcoal for active pills & bottom dock capsule
+// ── Softened Charcoal Primary & Subtle Curated Accent Highlights ─────────────
+val DeepInk = Color(0xFF1F2229)              // Softened architectural charcoal (replaces harsh pure black)
+val PinchCoralAccent = Color(0xFFF07855)     // Warm coral-terracotta accent for active dates & key highlights
+val PinchSageEmerald = Color(0xFF34A874)     // Soft sage-emerald for completed checkmarks & progress
+val PinchAmberSand = Color(0xFFE0A94E)       // Warm golden-sand for streaks, XP & morning sun
+val PinchSlateBlue = Color(0xFF5B7FA6)       // Calm slate-blue for focus blocks & secondary rings
 
-// Map ElectricIndigo to WarmSunsetOrange so ALL menus, bottom sheets, switches,
-// active tabs, and interactive controls use the unified Orange palette!
-val ElectricIndigo = WarmSunsetOrange
-val SoftPeachAccent = WarmSunsetOrange
+val WarmSunsetOrange = DeepInk               // Primary buttons & structural actions stay softened charcoal
+val WarmOrangeLight = Color(0xFFFEF3EE)      // Whisper-soft coral tint
+val WarmOrangeMid = Color(0xFF5A606E)        // Soft mid gunmetal grey
+
+// Unified aliases across menus, switches, and interactive controls
+val ElectricIndigo = DeepInk
+val SoftPeachAccent = PinchCoralAccent
 val SoftPeachLight = WarmOrangeLight
 
-// ── Purposeful Semantic Accents (Used Sparingly for Status/Categories) ───────
-val VividEmerald = Color(0xFF10B981)         // Completed checkmarks, Low priority, Habits ring
-val RoyalBlueAccent = Color(0xFF2563EB)      // Calendar/Synced blocks, Streak Shields, 3rd ring
-val CleanCyan = Color(0xFF0EA5E9)
-val AmberGold = Color(0xFFF59E0B)            // Warm amber-gold accent (Reference image_e4884e11 & image_11ee8144)
-val CoralRose = Color(0xFFF43F5E)            // High priority badge & Swipe-to-Delete
-val SoftCrimson = Color(0xFFF43F5E)
+// ── Curated Subtle Accents for Status, Priorities & Rings ────────────────────
+val VividEmerald = PinchSageEmerald          // Sage-emerald for completed checkmarks & primary ring
+val RoyalBlueAccent = PinchSlateBlue         // Calm slate-blue for secondary blocks & rings
+val CleanCyan = Color(0xFF6E8CA8)            // Soft cool slate accent
+val AmberGold = PinchAmberSand               // Warm amber-sand for XP, streaks & medium priority
+val CoralRose = PinchCoralAccent             // Warm coral for high priority & key highlights
+val SoftCrimson = Color(0xFFD9534F)
 
-// ── Soft Semantic Tints for Priority & Status Pills ──────────────────────────
+// ── Soft Tints for Priority & Status Pills ───────────────────────────────────
 val SoftMintCard = Color(0xFFFFFFFF)
-val SoftMintAccent = VividEmerald
-val SoftMintPill = Color(0xFFE6FAF0)
-val SoftMintText = Color(0xFF047857)
+val SoftMintAccent = PinchSageEmerald
+val SoftMintPill = Color(0xFFEDF8F3)
+val SoftMintText = Color(0xFF237A52)
 
 val SoftLavenderCard = Color(0xFFFFFFFF)
-val SoftLavenderAccent = RoyalBlueAccent
-val SoftLavenderPill = Color(0xFFEEF4FF)
+val SoftLavenderAccent = PinchSlateBlue
+val SoftLavenderPill = Color(0xFFF1F4F9)
 
 val SoftButterCard = Color(0xFFFFFFFF)
-val SoftButterAccent = WarmSunsetOrange
-val SoftButterPill = WarmOrangeLight
-val SoftButterText = Color(0xFFC2410C)
+val SoftButterAccent = PinchCoralAccent
+val SoftButterPill = Color(0xFFFEF4EE)
+val SoftButterText = Color(0xFFC85A38)
 
-val SoftCoralPill = Color(0xFFFFE4E8)
-val SoftCoralText = Color(0xFFBE123C)
+val SoftCoralPill = Color(0xFFFDF0EC)
+val SoftCoralText = Color(0xFFC85A38)
 
-// ── Typography Tokens ────────────────────────────────────────────────────────
-val TextPrimaryLight = Color(0xFF111317)
-val TextPrimaryDark = Color(0xFF111317)
-val TextMutedSlate = Color(0xFF6E7482)
-val TextSubtleSlate = Color(0xFF9CA3AF)
+// ── Softened Typography Tokens ───────────────────────────────────────────────
+val TextPrimaryLight = Color(0xFF1F2229)
+val TextPrimaryDark = Color(0xFF1F2229)
+val TextMutedSlate = Color(0xFF727885)
+val TextSubtleSlate = Color(0xFF9EA4B0)
 
-// ── Extended Semantic Colors (Pure Light Mode Only) ──────────────────────────
+// ── Extended Semantic Colors (Softened Light Mode) ───────────────────────────
 @Immutable
 data class HabitLaneColors(
     val canvas: Color,
@@ -67,13 +71,13 @@ data class HabitLaneColors(
     val textSecondary: Color,
     val textTertiary: Color,
     val pillBackground: Color,
-    val primary: Color = WarmSunsetOrange,
-    val accent: Color = WarmSunsetOrange,
-    val focus: Color = WarmSunsetOrange,
-    val highlight: Color = VividEmerald,
-    val emerald: Color = VividEmerald,
-    val cyan: Color = RoyalBlueAccent,
-    val amber: Color = WarmSunsetOrange,
+    val primary: Color = DeepInk,
+    val accent: Color = PinchCoralAccent,
+    val focus: Color = PinchCoralAccent,
+    val highlight: Color = PinchSageEmerald,
+    val emerald: Color = PinchSageEmerald,
+    val cyan: Color = PinchSlateBlue,
+    val amber: Color = PinchAmberSand,
     val isDark: Boolean
 )
 
@@ -88,13 +92,13 @@ val LightHabitLaneColors = HabitLaneColors(
     textSecondary = TextMutedSlate,
     textTertiary = TextSubtleSlate,
     pillBackground = PillLight,
-    primary = WarmSunsetOrange,
-    accent = WarmSunsetOrange,
-    focus = WarmSunsetOrange,
-    highlight = VividEmerald,
-    emerald = VividEmerald,
-    cyan = RoyalBlueAccent,
-    amber = WarmSunsetOrange,
+    primary = DeepInk,
+    accent = PinchCoralAccent,
+    focus = PinchCoralAccent,
+    highlight = PinchSageEmerald,
+    emerald = PinchSageEmerald,
+    cyan = PinchSlateBlue,
+    amber = PinchAmberSand,
     isDark = false
 )
 
@@ -102,7 +106,7 @@ val DarkHabitLaneColors = LightHabitLaneColors
 
 val LocalHabitLaneColors = staticCompositionLocalOf { LightHabitLaneColors }
 
-// ── Backward-Compatible Legacy Aliases ───────────────────────────────────────
+// ── Backward-Compatible Legacy Aliases (Mapped to Softened Light Mode) ───────
 val CanvasDark = CanvasLight
 val SurfaceTonalDark = SurfacePureLight
 val DividerDark = DividerLight
@@ -113,5 +117,18 @@ val SurfaceGlassBorder = DividerLight
 val TextPrimary = TextPrimaryLight
 val TextSecondary = TextMutedSlate
 val TextDisabled = TextSubtleSlate
-val EmeraldMint = VividEmerald
-val SoftViolet = RoyalBlueAccent
+val EmeraldMint = PinchSageEmerald
+val SoftViolet = PinchSlateBlue
+
+val SoftOffWhite = DeepInk
+val DeepCharcoalInk = DeepInk
+val SlateCard = SurfacePureLight
+val SlateCardFeatured = Color(0xFFFFFCF9)
+val SlateCardCompleted = Color(0xFFF6F7FA)
+val SlatePill = PillLight
+val SlateBorder = DividerLight
+val SlateBorderStrong = Color(0xFFDCDFE8)
+val SoftWhitePill = DeepInk
+val AccentMint = PinchSageEmerald
+val AccentAmber = PinchAmberSand
+
